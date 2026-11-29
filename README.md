@@ -49,7 +49,8 @@ Pick values: team code (`WSH`), `HIDDEN` (not revealed yet), `NONE` (no pick).
 - **Scoring:** 1 point per correct straight-up pick. A missing pick is wrong.
 - **NFL tie:** nobody gets the point. A postponed or canceled game is treated the same way.
 - **Pick locks:** Thursday and Saturday games lock at kickoff. Every Sunday and Monday game locks at
-  **noon ET Sunday**, or at kickoff if that is earlier (London games). *Needs your confirmation; see open questions.*
+  **noon Central on Sunday**, or at kickoff if that is earlier (London games). Confirmed on the pool site's
+  menu: "Picks Deadline: Sunday 12:00 PM - Central Standard Time".
 - **"NO PICK" before a game locks** means the player hasn't picked yet. It counts as possibly right until the lock.
 - **Weekly tiebreaker:** closest to the combined score of the Monday night game, either direction. If it is
   still tied, the winners split. With two Monday games the second-listed one counts; with one, that
@@ -136,7 +137,10 @@ tests/          browser test page + real fixtures
   on the Season tab (once; again any time to re-sync). It's saved as `data/<season>/standings.json`
   and covers the weeks before the one it was pasted in. Totals there already include that week's
   finished games, so those are taken out and the week is counted from the saved grid instead (no double
-  counting). The pool's tiebreak average covers finished weeks only. Weekly wins count from that week on.
+  counting). The pool's tiebreak average covers finished weeks only.
+  **Past weekly winners** for weeks not saved here are in `data/<season>/winners.json`, read from the
+  pool's results pages (`thisweeksresults.aspx?week=N`, signed in). Weeks 1–11 of 2026 were read on
+  Nov 29: in every tied week the pool's winner was the closest Monday guess, matching the rule above.
 - **Player card:** tap any name. Right so far, max possible, chance to win the week, projected total,
   whether they're out, the games they need (their chance if that game goes wrong → right, with
   "must win" when losing it ends their week), their line on the chart next to yours, and their season line.

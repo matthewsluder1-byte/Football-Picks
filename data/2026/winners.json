@@ -1,0 +1,18 @@
+{
+  "season": 2026,
+  "source": "footballfrenzyonline.com weekly results pages (thisweeksresults.aspx?week=N), read 2026-11-29",
+  "note": "Weekly winners for weeks not saved here as grids. Rank 1 on the pool's results page: most correct, ties broken by the closest Monday-night total guess.",
+  "weeks": {
+    "1":  { "mondayTotal": 41, "players": 52, "winners": [{ "key": "bunce,tom", "name": "Bunce, Tom", "correct": 14, "guess": 42 }] },
+    "2":  { "mondayTotal": 34, "players": 52, "winners": [{ "key": "covington,peggy not sue", "name": "Covington, Peggy Not Sue", "correct": 13, "guess": 49 }] },
+    "3":  { "mondayTotal": 34, "players": 52, "winners": [{ "key": "baca,ryan", "name": "Baca, Ryan", "correct": 11, "guess": 35 }] },
+    "4":  { "mondayTotal": 69, "players": 53, "winners": [{ "key": "piltch,neal", "name": "Piltch, Neal", "correct": 13, "guess": 41 }] },
+    "5":  { "mondayTotal": 71, "players": 53, "winners": [{ "key": "tomasi,k and a", "name": "Tomasi, K and A", "correct": 11, "guess": 50 }] },
+    "6":  { "mondayTotal": 40, "players": 51, "winners": [{ "key": "garcia,emma", "name": "Garcia, Emma", "correct": 10, "guess": 42 }] },
+    "7":  { "mondayTotal": 59, "players": 53, "winners": [{ "key": "bunce,peggy", "name": "Bunce, Peggy", "correct": 11, "guess": 49 }] },
+    "8":  { "mondayTotal": 51, "players": 52, "winners": [{ "key": "gilkey,jeff", "name": "Gilkey, Jeff \"Gick\"", "correct": 13, "guess": 54 }] },
+    "9":  { "mondayTotal": 29, "players": 53, "winners": [{ "key": "dipaola,paul", "name": "Dipaola, Paul", "correct": 15, "guess": 35 }] },
+    "10": { "mondayTotal": 43, "players": 52, "winners": [{ "key": "kuidis,gary", "name": "Kuidis, Gary", "correct": 12, "guess": 38 }] },
+    "11": { "mondayTotal": 42, "players": 53, "winners": [{ "key": "bunce,peggy", "name": "Bunce, Peggy", "correct": 12, "guess": 49 }] }
+  }
+}

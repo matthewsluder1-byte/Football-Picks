@@ -52,7 +52,7 @@ test('chart moments: before kickoff, locks and quarter ends, never in the future
   const wk = { games, picks: {} };
   const board = { events: [fin('g0', 3, 10), fin('g1', 20, 24, '2026-11-17T01:15:00Z')] };
   const t = historyTimes(wk, board, k + 100 * 60e3);
-  eq(t[0], Date.parse('2026-11-15T17:00:00Z') - 60e3);        // a minute before the noon ET Sunday lock
+  eq(t[0], Date.parse('2026-11-15T18:00:00Z') - 60e3);        // a minute before the noon Central Sunday lock
   ok(t.every((x, i) => i === 0 || x > t[i - 1]), 'sorted');
   ok(t.every(x => x <= k + 100 * 60e3), 'nothing after now');
   ok(t.includes(k + 85 * 60e3 + 1), 'halftime is a moment');
@@ -102,4 +102,12 @@ test('standings + saved week: finished games of that week are not counted twice'
   // Monday's game finishes (home wins): both pick it, totals move on from the snapshot.
   st = seasonStandings([{ week: 2, data: wk, events: evs(fin('g0', 3, 10), fin('g1', 20, 24)) }], late, snap);
   eq(st.rows.map(r => [r.pid, r.total, r.byWeek[2].correct]), [['a', 22, 2], ['b', 21, 1]]);
+});
+test('past weekly winners (from the pool) add to weeks won; saved weeks are never counted twice', () => {
+  const wk = { games, tiebreakGameId: 'g1', picks: { a: { g0: 'HHH', g1: 'HHH' }, b: { g0: 'AAA', g1: 'HHH' } } };
+  const e = evs(fin('g0', 3, 10), fin('g1', 20, 24));
+  const st = seasonStandings([{ week: 3, data: wk, events: e }], late, null,
+    [{ week: 1, pids: ['b'] }, { week: 2, pids: ['a', 'b'] }, { week: 3, pids: ['b'] }]);   // week 3 is saved: its own result wins
+  eq(st.rows.map(r => [r.pid, r.wins, r.wonWeeks]), [['a', 1.5, [2, 3]], ['b', 1.5, [1, 2]]]);
+  eq(st.pastWins, [1, 2]);
 });

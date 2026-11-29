@@ -63,7 +63,7 @@ export function parseStandings(text) {
  * @returns { weeks: number[], before: week|null, rows: [{ pid, total, before, played, wins, avgMiss, byWeek: { [w]: { correct, final, won, max } } }] }
  * rows sorted: total desc, then average tiebreak miss asc (players with no guesses last).
  */
-export function seasonStandings(weeks, nowMs = Date.now(), snap = null) {
+export function seasonStandings(weeks, nowMs = Date.now(), snap = null, pastWinners = []) {
   let sorted = [...weeks].sort((a, b) => a.week - b.week);
   const rows = new Map();
   const row = pid => {
@@ -97,17 +97,25 @@ export function seasonStandings(weeks, nowMs = Date.now(), snap = null) {
       r.byWeek[w.week] = { correct: p.correct, max: p.max, final: s.final, won, share: won ? 1 / s.winners.length : 0 };
       r.total += p.correct;
       r.played++;
-      if (won) r.wins += 1 / s.winners.length;
+      if (won) { r.wins += 1 / s.winners.length; (r.wonWeeks ||= []).push(w.week); }
       if (s.final && p.miss != null) { r.missSum += p.miss; r.missN++; }
     }
   }
+  // Winners of weeks not saved here as grids (from the pool's results pages): [{ week, pids }].
+  const savedWeeks = new Set(sorted.map(w => w.week));
+  const pastWins = [];
+  for (const { week, pids } of pastWinners) {
+    if (savedWeeks.has(week) || !pids.length) continue;
+    pastWins.push(week);
+    for (const pid of pids) { const r = row(pid); r.wins += 1 / pids.length; (r.wonWeeks ||= []).push(week); }
+  }
   const out = [...rows.values()].map(({ missSum, missN, order, ...r }) => ({ ...r, order: order ?? Infinity, avgMiss: missN ? missSum / missN : null }));
   out.sort((a, b) => b.total - a.total || (a.avgMiss ?? Infinity) - (b.avgMiss ?? Infinity) || (a.order - b.order) || a.pid.localeCompare(b.pid));
-  out.forEach(r => delete r.order);
+  out.forEach(r => { delete r.order; r.wonWeeks?.sort((a, b) => a - b); });
   // Rank with ties: same total and same average miss share a rank.
   out.forEach((r, i) => {
     const p = out[i - 1];
     r.rank = p && p.total === r.total && p.avgMiss === r.avgMiss ? p.rank : i + 1;
   });
-  return { weeks: sorted.map(w => w.week), before: snap ? snap.week : null, rows: out };
+  return { weeks: sorted.map(w => w.week), before: snap ? snap.week : null, pastWins: pastWins.sort((a, b) => a - b), rows: out };
 }

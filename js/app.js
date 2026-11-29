@@ -408,7 +408,7 @@ function renderCard() {
     body = `<p class="muted">No picks for week ${S.week}.</p>`;
   }
   const sr = S.seasonData?.rows.find(r => r.pid === pid);
-  if (sr) body += `<h3>Season</h3><p>${sr.total} right · rank ${sr.rank} of ${S.seasonData.rows.length} · ${fmtWins(sr.wins)} weekly win${sr.wins === 1 ? '' : 's'}${sr.avgMiss != null ? ` · average Monday miss ${sr.avgMiss.toFixed(1)}` : ''}</p>`;
+  if (sr) body += `<h3>Season</h3><p>${sr.total} right · rank ${sr.rank} of ${S.seasonData.rows.length} · ${fmtWins(sr.wins)} weekly win${sr.wins === 1 ? '' : 's'}${sr.wonWeeks?.length ? ` (week${sr.wonWeeks.length === 1 ? '' : 's'} ${sr.wonWeeks.join(', ')})` : ''}${sr.avgMiss != null ? ` · average Monday miss ${sr.avgMiss.toFixed(1)}` : ''}</p>`;
   d.innerHTML = `<div class="head"><h2>${esc(display(pid))}${pid === me ? ' (you)' : ''}</h2><button id="cardClose">Close</button></div><div class="body">${body}</div>`;
   $('#cardClose').onclick = () => d.close();
   attachChartHover(d);
@@ -436,9 +436,11 @@ async function loadSeason() {
     }
     return { week: w, data: c.data, mine: c.mine, events: new Map(c.board.events.map(e => [e.id, e])) };
   })), loadJSON(`data/${S.season}/standings.json`, null)]);   // the pool's own standings, pasted on this tab
+  const winnersRaw = await loadJSON(`data/${S.season}/winners.json`, null);   // past weekly winners from the pool's results pages
   const ok = list.filter(Boolean);
   const snap = snapRaw ? { ...snapRaw, rows: snapRaw.rows.map(r => ({ ...r, pid: pidForKey(r.key, r.name) })) } : null;
-  const st = seasonStandings(ok.filter(x => x.data), now(), snap);
+  const pastWinners = Object.entries(winnersRaw?.weeks || {}).map(([w, x]) => ({ week: +w, pids: x.winners.map(p => pidForKey(p.key, p.name)) }));
+  const st = seasonStandings(ok.filter(x => x.data), now(), snap, pastWinners);
   st.snap = snapRaw;
   const me = meId();
   st.analysts = analystRecord(ok.filter(x => x.mine).map(x => ({ mine: x.mine, events: x.events, myPoolPicks: x.data?.picks?.[me] })));
@@ -496,7 +498,8 @@ function seasonHtml(st) {
   else notes.push(`Totals from ${st.weeks.length} saved week${st.weeks.length === 1 ? '' : 's'} (${st.weeks.join(', ')}). Weeks still being played count what's right so far. Paste the pool's season standings below to add the weeks before that.`);
   if (missing.length) notes.push(`Not saved yet: week${missing.length === 1 ? '' : 's'} ${missing.join(', ')}. To add one, choose it in the week menu at the top, then paste that week's grid on Import.`);
   if (!B && !hasMiss) notes.push("Monday-total guesses aren't in the pasted grid (they show as XX), so tied weeks are split and the season tiebreaker (average Monday miss) can't be worked out yet.");
-  if (B) notes.push(`Avg miss (the season tiebreaker) is the pool's number for weeks 1–${B - 1}. Weekly wins count from week ${B} on.`);
+  const pw = st.pastWins || [];
+  if (B) notes.push(`Avg miss (the season tiebreaker) is the pool's number for weeks 1–${B - 1}. ${pw.length ? `Weeks won: weeks ${pw[0]}–${pw.at(-1)} from the pool's results pages, later weeks from the grids saved here.` : `Weekly wins count from week ${B} on.`}`);
   return `<section class="season">
     ${notes.filter(Boolean).map(n => `<p class="muted small">${esc(n)}</p>`).join('')}
     <div class="tablewrap"><table>
