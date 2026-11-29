@@ -54,7 +54,7 @@ test('all final: the leader wins 100%', () => {
 test('locked NO PICK everywhere: 0%', () => {
   const wk = { games, picks: { a: { g0: 'HHH', g1: 'HHH' }, z: { g0: 'NONE', g1: 'NONE' } } };
   const m = new Map(pre); m.set('g0', ev({ id: 'g0', state: 'post', completed: true, away: team('AAA', 3), home: team('HHH', 10) }));
-  const o = weekOdds(wk, m, { now: Date.parse('2026-11-15T17:30:00Z'), sims: 1000 });
+  const o = weekOdds(wk, m, { now: Date.parse('2026-11-15T18:05:00Z'), sims: 1000 });   // just after the noon Central lock
   eq(o.players.z.win, 0);
 });
 test('root-for: the game where you differ decides it', () => {

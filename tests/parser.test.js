@@ -176,10 +176,12 @@ test('NFL tie counts for nobody', () => {
 // ---------- locks ----------
 const iso = ms => new Date(ms).toISOString();
 test('Thursday game locks at kickoff', () => eq(iso(lockTime({ kickoff: '2026-11-13T01:15Z' })), '2026-11-13T01:15:00.000Z'));
-test('Sunday 1 PM game locks at noon ET Sunday', () => eq(iso(lockTime({ kickoff: '2026-11-15T18:00Z' })), '2026-11-15T17:00:00.000Z'));
-test('Monday game locks at noon ET Sunday', () => eq(iso(lockTime({ kickoff: '2026-11-17T01:15Z' })), '2026-11-15T17:00:00.000Z'));
+// The pool locks Sunday/Monday games at noon Central (its menu: "12:00 PM - Central Standard Time").
+test('Sunday 1 PM ET game locks at noon Central Sunday (18:00 UTC in November)', () => eq(iso(lockTime({ kickoff: '2026-11-15T18:00Z' })), '2026-11-15T18:00:00.000Z'));
+test('Sunday 4:25 PM ET game also locks at noon Central', () => eq(iso(lockTime({ kickoff: '2026-11-15T21:25Z' })), '2026-11-15T18:00:00.000Z'));
+test('Monday game locks at noon Central Sunday', () => eq(iso(lockTime({ kickoff: '2026-11-17T01:15Z' })), '2026-11-15T18:00:00.000Z'));
 test('London 9:30 AM ET game locks at its kickoff', () => eq(iso(lockTime({ kickoff: '2026-11-15T14:30Z' })), '2026-11-15T14:30:00.000Z'));
-test('September (EDT) noon lock is 16:00 UTC', () => eq(iso(lockTime({ kickoff: '2026-09-13T17:00Z' })), '2026-09-13T16:00:00.000Z'));
+test('September (CDT) noon lock is 17:00 UTC', () => eq(iso(lockTime({ kickoff: '2026-09-13T20:25Z' })), '2026-09-13T17:00:00.000Z'));
 
 // ---------- feed ----------
 test('line parsing', () => {

@@ -10,32 +10,35 @@ export function gameResult(ev) {
   return ev.away.score > ev.home.score ? ev.away.abbr : ev.home.abbr;
 }
 
-function nyParts(ms) {
+// The pool runs on Central time: its menu says "Picks Deadline: Sunday 12:00 PM - Central Standard Time".
+const POOL_TZ = 'America/Chicago';
+
+function poolParts(ms) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', hourCycle: 'h23',
+    timeZone: POOL_TZ, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', hourCycle: 'h23',
   }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return { y: +p.year, m: +p.month, d: +p.day, wd: p.weekday, h: +p.hour };
 }
 
-/** UTC ms for 12:00 noon New York time on the given NY calendar date. */
-export function nyNoon(y, m, d) {
-  for (const off of [4, 5]) {
+/** UTC ms for 12:00 noon Central time on the given Central calendar date (CDT = UTC-5, CST = UTC-6). */
+export function poolNoon(y, m, d) {
+  for (const off of [5, 6]) {
     const t = Date.UTC(y, m - 1, d, 12 + off);
-    if (nyParts(t).h === 12) return t;
+    if (poolParts(t).h === 12) return t;
   }
-  return Date.UTC(y, m - 1, d, 17);
+  return Date.UTC(y, m - 1, d, 18);
 }
 
 /**
- * Pool rule: Thursday/Saturday games lock at kickoff; every Sunday and Monday game
- * locks at noon ET Sunday (or at kickoff if earlier, e.g. a 9:30 ET London game).
+ * Pool rule: Thursday/Friday/Saturday games lock at kickoff; every Sunday and Monday game
+ * locks at noon Central on Sunday (or at kickoff if earlier, e.g. an 8:30 AM CT London game).
  */
 export function lockTime(game) {
   const k = Date.parse(game.kickoff);
-  const p = nyParts(k);
+  const p = poolParts(k);
   if (p.wd !== 'Sun' && p.wd !== 'Mon') return k;
-  const sunday = p.wd === 'Mon' ? nyParts(k - 24 * 3600e3) : p;
-  return Math.min(k, nyNoon(sunday.y, sunday.m, sunday.d));
+  const sunday = p.wd === 'Mon' ? poolParts(k - 24 * 3600e3) : p;
+  return Math.min(k, poolNoon(sunday.y, sunday.m, sunday.d));
 }
 
 /**

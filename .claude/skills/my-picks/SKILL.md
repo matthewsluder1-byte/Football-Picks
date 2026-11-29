@@ -52,5 +52,5 @@ Then commit `data/` with the message `My picks: week <N>` (ending with the co-au
 
 ## Notes
 
-- Picks lock at kickoff for Thursday, Friday and Saturday games and at noon ET Sunday for Sunday and Monday games. Run before then: once on Wednesday or Thursday for the whole week, and again Saturday night or Sunday morning for the latest injury news if you like.
+- Picks lock at kickoff for Thursday, Friday and Saturday games and at noon Central (1 PM ET) Sunday for Sunday and Monday games. Run before then: once on Wednesday or Thursday for the whole week, and again Saturday night or Sunday morning for the latest injury news if you like.
 - Analyst weights come from their season record (see `tools/consensus.ps1`). The site's Season tab shows each analyst's record.
