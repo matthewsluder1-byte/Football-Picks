@@ -78,3 +78,28 @@ test('analysts graded on final games only; ties skipped; your pool picks on the 
   const rec = analystRecord([{ mine, events: evs(fin('g0', 3, 10), tie, pending), myPoolPicks: { g0: 'AAA', g1: 'HHH' } }]);
   eq(rec, { consensus: { right: 1, graded: 1 }, scheme: { right: 1, graded: 1 }, market: { right: 0, graded: 1 }, you: { right: 0, graded: 1 } });
 });
+
+// ---------- pool standings as a starting point ----------
+import { parseStandings } from '../js/season.js';
+const standingsText = await (await fetch('fixtures/standings-2026-w12.txt')).text();
+test('standings paste: 53 players, header wrapped over lines, ties in rank', () => {
+  const { rows, errors } = parseStandings(standingsText);
+  eq([rows.length, errors], [53, []]);
+  eq(rows[0], { rank: 1, name: 'Piltch, Neal', key: 'piltch,neal', weeksEntered: 12, total: 115, tbAvg: 11 });
+  eq(rows[12].key, 'gilkey,jeff');                         // "Gilkey , Jeff "Gick"" matches the roster key
+  eq([rows[47].rank, rows[48].rank, rows[52].total], [48, 48, 71]);
+});
+test('standings + saved week: finished games of that week are not counted twice', () => {
+  // Snapshot pasted mid-week 2: g0 (final) already in the pool totals; g1 not played yet.
+  const wk = { games, tiebreakGameId: 'g1', picks: { a: { g0: 'HHH', g1: 'HHH' }, b: { g0: 'AAA', g1: 'HHH' } } };
+  const snap = { week: 2, includedGames: ['g0'], rows: [
+    { pid: 'a', total: 21, weeksEntered: 2, tbAvg: 4 },      // 20 before week 2 + g0 right
+    { pid: 'b', total: 20, weeksEntered: 2, tbAvg: 6 } ] };  // 20 before week 2, g0 wrong
+  const mid = evs(fin('g0', 3, 10), { ...fin('g1', 0, 0), state: 'pre', completed: false });
+  let st = seasonStandings([{ week: 2, data: wk, events: mid }], late, snap);
+  eq(st.rows.map(r => [r.pid, r.before, r.total, r.avgMiss]), [['a', 20, 21, 4], ['b', 20, 20, 6]]);
+  eq(st.before, 2);
+  // Monday's game finishes (home wins): both pick it, totals move on from the snapshot.
+  st = seasonStandings([{ week: 2, data: wk, events: evs(fin('g0', 3, 10), fin('g1', 20, 24)) }], late, snap);
+  eq(st.rows.map(r => [r.pid, r.total, r.byWeek[2].correct]), [['a', 22, 2], ['b', 21, 1]]);
+});

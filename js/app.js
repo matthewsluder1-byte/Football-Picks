@@ -7,7 +7,7 @@ import { loadJSON, saveFiles, isLocal, repoInfo, getToken, setToken, checkGitHub
 import { weekOdds, winProbHome } from './odds.js';
 import { rewindBoard, GAME_MS } from './replay.js';
 import { demoWeek, DEMO } from './demo.js';
-import { seasonStandings, weekSummary } from './season.js';
+import { seasonStandings, weekSummary, parseStandings } from './season.js';
 import { winHistory } from './history.js';
 import { lineChart, attachChartHover } from './chart.js';
 import { analystRecord, AGENT_NAMES } from './mypicks.js';
@@ -22,7 +22,7 @@ const S = {
   hist: null, histKey: '', histCache: new Map(), histRun: 0,   // win-% over time
   pastWeeks: new Map(),                                       // week -> { data, board } for Season
   seasonSort: { key: 'rank', dir: 1 }, seasonRun: 0,
-  cardPid: null, mine: null,                                  // my picks for this week (Phase 4)
+  cardPid: null, mine: null, extraNames: {},                                 // my picks for this week (Phase 4)
 };
 const plink = pid => `<button class="plink" data-pid="${esc(pid)}">${esc(display(pid))}</button>`;
 const now = () => (S.replay?.at ?? Date.now());
@@ -30,7 +30,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = iso => new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const playerById = id => S.roster.find(p => p.id === id);
-const display = id => { const p = playerById(id); return p ? (S.config.useInitials ? p.initials : p.name) : id; };
+const display = id => { const p = playerById(id); return p ? (S.config.useInitials ? p.initials : p.name) : (S.extraNames[id] ?? id); };
 const meId = () => S.roster.find(p => p.key === S.config.me)?.id;
 const eventsById = () => new Map((S.board?.events || []).map(e => [e.id, e]));
 
@@ -421,7 +421,7 @@ async function loadSeason() {
   const saved = S.index?.weeks?.[S.season] || [];
   const mineWeeks = S.index?.mypicks?.[S.season] || [];
   const weeks = [...new Set([...saved, ...mineWeeks, ...(S.weekData && !S.weekData.demo ? [S.week] : [])])];
-  const list = await Promise.all(weeks.map(async w => {
+  const [list, snapRaw] = await Promise.all([Promise.all(weeks.map(async w => {
     if (w === S.week && S.board) return { week: w, data: S.weekData, mine: S.mine, events: eventsById() };
     let c = S.pastWeeks.get(w);
     if (!c) {
@@ -435,12 +435,22 @@ async function loadSeason() {
       if (board.events.every(e => e.state === 'post')) S.pastWeeks.set(w, c);   // finished weeks never change
     }
     return { week: w, data: c.data, mine: c.mine, events: new Map(c.board.events.map(e => [e.id, e])) };
-  }));
+  })), loadJSON(`data/${S.season}/standings.json`, null)]);   // the pool's own standings, pasted on this tab
   const ok = list.filter(Boolean);
-  const st = seasonStandings(ok.filter(x => x.data), now());
+  const snap = snapRaw ? { ...snapRaw, rows: snapRaw.rows.map(r => ({ ...r, pid: pidForKey(r.key, r.name) })) } : null;
+  const st = seasonStandings(ok.filter(x => x.data), now(), snap);
+  st.snap = snapRaw;
   const me = meId();
   st.analysts = analystRecord(ok.filter(x => x.mine).map(x => ({ mine: x.mine, events: x.events, myPoolPicks: x.data?.picks?.[me] })));
   return st;
+}
+
+/** Roster id for a name in the pool's standings; a name not in the roster gets its own id and is shown as written. */
+function pidForKey(key, name) {
+  const p = S.roster.find(x => x.key === key || (x.aliases || []).includes(key));
+  if (p) return p.id;
+  S.extraNames[`x:${key}`] = name;
+  return `x:${key}`;
 }
 
 function analystsHtml(rec) {
@@ -469,33 +479,53 @@ async function renderSeason(v) {
 }
 
 function seasonHtml(st) {
-  if (!st.rows.length) return `<p class="empty">No weeks saved yet. Use <b>Import</b>.</p>${analystsHtml(st.analysts || {})}`;
+  const paste = standingsPasteHtml(st);
+  if (!st.rows.length) return `<p class="empty">No weeks saved yet. Use <b>Import</b>, or paste the pool's season standings below.</p>${paste}${analystsHtml(st.analysts || {})}`;
   const me = meId();
   const hasMiss = st.rows.some(r => r.avgMiss != null);
   const { key, dir } = S.seasonSort;
   const val = r => key === 'rank' ? r.rank : key === 'name' ? display(r.pid).toLowerCase() : key === 'total' ? r.total
-    : key === 'wins' ? r.wins : key === 'miss' ? (r.avgMiss ?? Infinity) : (r.byWeek[key.slice(1)]?.correct ?? -1);
+    : key === 'before' ? r.before : key === 'wins' ? r.wins : key === 'miss' ? (r.avgMiss ?? Infinity) : (r.byWeek[key.slice(1)]?.correct ?? -1);
   const rows = [...st.rows].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || a.rank - b.rank; });
   const th = (k, label, cls = 'num', title = '') => `<th class="sort ${cls} ${key === k ? 'on' : ''}" data-sort="${k}"${title ? ` title="${esc(title)}"` : ''}>${label}${key === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
-  const missing = Array.from({ length: Math.max(0, Math.min(S.currentWeek, 18)) }, (_, i) => i + 1).filter(w => !st.weeks.includes(w));
-  const notes = [`Totals from ${st.weeks.length} saved week${st.weeks.length === 1 ? '' : 's'} (${st.weeks.join(', ')}). Weeks still being played count what's right so far.`];
+  const B = st.before;
+  const from = B ?? 1;
+  const missing = Array.from({ length: Math.max(0, Math.min(S.currentWeek, 18) - from + 1) }, (_, i) => from + i).filter(w => !st.weeks.includes(w));
+  const notes = [];
+  if (B) notes.push(`Weeks 1–${B - 1}: the pool's own standings, pasted ${fmtDay(st.snap.pastedAt)}. From week ${B} on: the grids saved here${st.weeks.length ? ` (week${st.weeks.length === 1 ? '' : 's'} ${st.weeks.join(', ')})` : ''}. Weeks still being played count what's right so far.`);
+  else notes.push(`Totals from ${st.weeks.length} saved week${st.weeks.length === 1 ? '' : 's'} (${st.weeks.join(', ')}). Weeks still being played count what's right so far. Paste the pool's season standings below to add the weeks before that.`);
   if (missing.length) notes.push(`Not saved yet: week${missing.length === 1 ? '' : 's'} ${missing.join(', ')}. To add one, choose it in the week menu at the top, then paste that week's grid on Import.`);
-  if (!hasMiss) notes.push("Monday-total guesses aren't in the pasted grid (they show as XX), so tied weeks are split and the season tiebreaker (average Monday miss) can't be worked out yet.");
+  if (!B && !hasMiss) notes.push("Monday-total guesses aren't in the pasted grid (they show as XX), so tied weeks are split and the season tiebreaker (average Monday miss) can't be worked out yet.");
+  if (B) notes.push(`Avg miss (the season tiebreaker) is the pool's number for weeks 1–${B - 1}. Weekly wins count from week ${B} on.`);
   return `<section class="season">
-    ${notes.map(n => `<p class="muted small">${esc(n)}</p>`).join('')}
+    ${notes.filter(Boolean).map(n => `<p class="muted small">${esc(n)}</p>`).join('')}
     <div class="tablewrap"><table>
-      <thead><tr>${th('rank', '#')}${th('name', 'Player', 'pname')}${th('total', 'Right')}${th('wins', 'Weeks won')}${hasMiss ? th('miss', 'Avg miss', 'num', 'Average distance from the Monday-night total (season tiebreaker)') : ''}
-        ${st.weeks.map(w => th(`w${w}`, `W${w}`)).join('')}</tr></thead>
+      <thead><tr>${th('rank', '#')}${th('name', 'Player', 'pname')}${th('total', 'Right')}${hasMiss ? th('miss', 'Avg miss', 'num', 'Average distance from the Monday-night total (season tiebreaker)') : ''}${th('wins', 'Weeks won')}
+        ${B ? th('before', `Wk 1–${B - 1}`, 'num', "From the pool's standings") : ''}${st.weeks.map(w => th(`w${w}`, `W${w}`)).join('')}</tr></thead>
       <tbody>${rows.map(r => `<tr class="${r.pid === me ? 'me' : ''}">
         <td class="num">${r.rank}</td><th class="pname">${plink(r.pid)}</th>
-        <td class="num"><b>${r.total}</b></td><td class="num">${r.wins ? fmtWins(r.wins) : ''}</td>
-        ${hasMiss ? `<td class="num">${r.avgMiss != null ? r.avgMiss.toFixed(1) : ''}</td>` : ''}
+        <td class="num"><b>${r.total}</b></td>
+        ${hasMiss ? `<td class="num">${r.avgMiss != null ? r.avgMiss.toFixed(2) : ''}</td>` : ''}
+        <td class="num">${r.wins ? fmtWins(r.wins) : ''}</td>
+        ${B ? `<td class="num muted">${r.before ?? ''}</td>` : ''}
         ${st.weeks.map(w => { const b = r.byWeek[w]; return `<td class="num wk ${b?.won ? 'won' : ''} ${b && !b.final ? 'open' : ''}" ${b?.won ? 'title="Won the week"' : ''}>${b ? b.correct : ''}</td>`; }).join('')}
       </tr>`).join('')}</tbody>
     </table></div>
     <p class="muted small">Tap a column to sort. Green = won that week; grey italics = week not finished.</p>
+    ${paste}
     ${analystsHtml(st.analysts || {})}
   </section>`;
+}
+
+const fmtDay = iso => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '?');
+
+function standingsPasteHtml(st) {
+  return `<details class="stimport"${st.snap ? '' : ' open'}><summary>${st.snap ? "Update from the pool's season standings" : "Add the pool's season standings"}</summary>
+    <p class="small">On footballfrenzyonline.com, open <b>Regular Season Correct Picks Standings</b>, select the whole table (from <b>Rank</b> to the last player), copy, and paste here. Do this once; after that every week you import is added on. Paste again any time to re-sync with the pool's numbers.</p>
+    <textarea id="stPaste" rows="6" placeholder="Paste the standings table here"></textarea>
+    <div class="actions"><button id="stRead" class="primary">Read standings</button></div>
+    <div id="stMsg"></div>
+  </details>`;
 }
 
 function wireSeason(v) {
@@ -505,6 +535,40 @@ function wireSeason(v) {
     S.seasonSort = cur.key === k ? { key: k, dir: -cur.dir } : { key: k, dir: firstDir };
     v.innerHTML = seasonHtml(S.seasonData); wireSeason(v);
   });
+  const read = v.querySelector('#stRead');
+  if (read) read.onclick = () => readStandings($('#stPaste').value);
+}
+
+/** Reads a pasted standings table, shows what it found, and saves it as the season's starting point. */
+async function readStandings(text) {
+  const msg = $('#stMsg');
+  const { rows, errors } = parseStandings(text);
+  if (!rows.length) { msg.innerHTML = `<p class="err">${errors.map(esc).join('<br>')}</p>`; return; }
+  // Which week it was pasted in, and which of that week's games were already final (the pool counts them).
+  const W = S.currentWeek;
+  let board;
+  try { board = W === S.week && S.board ? S.board : await fetchScoreboard(S.season, W); } catch (e) { msg.innerHTML = `<p class="err">Could not reach the score feed: ${esc(e.message)}</p>`; return; }
+  const finals = board.events.filter(e => e.state === 'post').map(e => e.id);
+  const unmatched = rows.filter(r => !S.roster.some(p => p.key === r.key || (p.aliases || []).includes(r.key)));
+  const savedW = (S.index?.weeks?.[S.season] || []).includes(W);
+  const data = { season: S.season, week: W, pastedAt: new Date().toISOString(), includedGames: finals, rows };
+  const what = finals.length === 0 ? `weeks 1–${W - 1}`
+    : finals.length === board.events.length ? `weeks 1–${W}` : `weeks 1–${W - 1} plus the ${finals.length} finished game${finals.length === 1 ? '' : 's'} of week ${W}`;
+  msg.innerHTML = `<p class="${errors.length || unmatched.length ? 'warn' : 'ok'}">Read ${rows.length} players (leader: ${esc(rows[0].name)}, ${rows[0].total}). Counts ${what}.
+      ${unmatched.length ? `<br>Not in the player list yet, shown as written: ${unmatched.map(r => esc(r.name)).join(', ')}.` : ''}
+      ${errors.length ? `<br>${errors.map(esc).join('<br>')}` : ''}
+      ${finals.length && !savedW ? `<br>Week ${W}'s grid isn't saved here, so its finished games stay counted as the pool had them. Import week ${W} to see it week by week.` : ''}</p>
+    <div class="actions"><button id="stSave" class="primary">Save standings</button></div>`;
+  $('#stSave').onclick = async () => {
+    if (needsToken()) { msg.insertAdjacentHTML('beforeend', '<p class="err">This browser isn\'t set up to save yet. Add your GitHub token on the Import tab, then come back and save.</p>'); return; }
+    const btn = $('#stSave'); btn.disabled = true; btn.textContent = 'Saving…';
+    let res;
+    try { res = await saveFiles([{ path: `data/${S.season}/standings.json`, data }], { config: S.config, message: `Season standings from the pool: ${rows.length} players, ${what}` }); }
+    catch (e) { btn.disabled = false; btn.textContent = 'Save standings'; msg.insertAdjacentHTML('beforeend', `<p class="err">Not saved: ${esc(e.message)}</p>`); return; }
+    msg.innerHTML = `<p class="ok">${res.how === 'downloaded' ? 'Downloaded standings.json: put it in the data folder.' : 'Saved. The season table now starts from the pool\'s standings.'}</p>`;
+    S.seasonData = null;
+    renderSeason($('#view'));
+  };
 }
 
 // ---------- Import ----------

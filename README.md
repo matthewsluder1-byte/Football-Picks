@@ -132,8 +132,11 @@ tests/          browser test page + real fixtures
   grey = still being played). Tap any column to sort. Week winner: most right, then closest to the
   Monday-night total (either side), else split. Season tiebreaker: lowest average Monday miss. The
   pasted grid shows guesses as `XX`, so for now tied weeks split and the season tiebreaker is blank.
-  Totals only cover weeks saved here: to add an older week, choose it in the week menu, then paste
-  that week's grid on Import.
+  **Starting point from the pool:** paste the pool site's *Regular Season Correct Picks Standings* table
+  on the Season tab (once; again any time to re-sync). It's saved as `data/<season>/standings.json`
+  and covers the weeks before the one it was pasted in. Totals there already include that week's
+  finished games, so those are taken out and the week is counted from the saved grid instead (no double
+  counting). The pool's tiebreak average covers finished weeks only. Weekly wins count from that week on.
 - **Player card:** tap any name. Right so far, max possible, chance to win the week, projected total,
   whether they're out, the games they need (their chance if that game goes wrong → right, with
   "must win" when losing it ends their week), their line on the chart next to yours, and their season line.

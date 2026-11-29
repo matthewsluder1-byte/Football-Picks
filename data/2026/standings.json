@@ -1,0 +1,438 @@
+{
+  "season": 2026,
+  "week": 12,
+  "pastedAt": "2026-11-29T16:14:02.942Z",
+  "includedGames": [
+    "401873079",
+    "401873081",
+    "401873080",
+    "401873082",
+    "401873083"
+  ],
+  "rows": [
+    {
+      "rank": 1,
+      "name": "Piltch, Neal",
+      "key": "piltch,neal",
+      "weeksEntered": 12,
+      "total": 115,
+      "tbAvg": 11
+    },
+    {
+      "rank": 2,
+      "name": "Perron, C & J",
+      "key": "perron,c & j",
+      "weeksEntered": 12,
+      "total": 115,
+      "tbAvg": 12.64
+    },
+    {
+      "rank": 3,
+      "name": "Sluder, Matt",
+      "key": "sluder,matt",
+      "weeksEntered": 12,
+      "total": 112,
+      "tbAvg": 11.27
+    },
+    {
+      "rank": 4,
+      "name": "Chapman, Michael",
+      "key": "chapman,michael",
+      "weeksEntered": 12,
+      "total": 112,
+      "tbAvg": 12.18
+    },
+    {
+      "rank": 5,
+      "name": "Baca, Ryan",
+      "key": "baca,ryan",
+      "weeksEntered": 12,
+      "total": 112,
+      "tbAvg": 14
+    },
+    {
+      "rank": 6,
+      "name": "Roberts, Tom",
+      "key": "roberts,tom",
+      "weeksEntered": 12,
+      "total": 111,
+      "tbAvg": 10.45
+    },
+    {
+      "rank": 7,
+      "name": "Kuidis, Gary",
+      "key": "kuidis,gary",
+      "weeksEntered": 12,
+      "total": 111,
+      "tbAvg": 11.55
+    },
+    {
+      "rank": 8,
+      "name": "Sluder, Stan",
+      "key": "sluder,stan",
+      "weeksEntered": 12,
+      "total": 111,
+      "tbAvg": 11.73
+    },
+    {
+      "rank": 9,
+      "name": "Penny, Dick",
+      "key": "penny,dick",
+      "weeksEntered": 12,
+      "total": 111,
+      "tbAvg": 12.18
+    },
+    {
+      "rank": 10,
+      "name": "Vinyard, Jeff",
+      "key": "vinyard,jeff",
+      "weeksEntered": 12,
+      "total": 110,
+      "tbAvg": 11.09
+    },
+    {
+      "rank": 11,
+      "name": "Smokov, Matt",
+      "key": "smokov,matt",
+      "weeksEntered": 12,
+      "total": 110,
+      "tbAvg": 11.18
+    },
+    {
+      "rank": 12,
+      "name": "Coffman, John",
+      "key": "coffman,john",
+      "weeksEntered": 12,
+      "total": 110,
+      "tbAvg": 11.82
+    },
+    {
+      "rank": 13,
+      "name": "Gilkey, Jeff \"Gick\"",
+      "key": "gilkey,jeff",
+      "weeksEntered": 12,
+      "total": 110,
+      "tbAvg": 12.73
+    },
+    {
+      "rank": 14,
+      "name": "Kuidis, Kyle",
+      "key": "kuidis,kyle",
+      "weeksEntered": 12,
+      "total": 110,
+      "tbAvg": 14.91
+    },
+    {
+      "rank": 15,
+      "name": "Leong, Richard",
+      "key": "leong,richard",
+      "weeksEntered": 12,
+      "total": 109,
+      "tbAvg": 10
+    },
+    {
+      "rank": 16,
+      "name": "Thorpe, Dan",
+      "key": "thorpe,dan",
+      "weeksEntered": 12,
+      "total": 109,
+      "tbAvg": 10.91
+    },
+    {
+      "rank": 16,
+      "name": "Gilkey, Jonathan \"JT\"",
+      "key": "gilkey,jonathan",
+      "weeksEntered": 12,
+      "total": 109,
+      "tbAvg": 10.91
+    },
+    {
+      "rank": 18,
+      "name": "Bunce, Tom",
+      "key": "bunce,tom",
+      "weeksEntered": 12,
+      "total": 109,
+      "tbAvg": 11.18
+    },
+    {
+      "rank": 19,
+      "name": "Heagy, Traci",
+      "key": "heagy,traci",
+      "weeksEntered": 12,
+      "total": 109,
+      "tbAvg": 11.64
+    },
+    {
+      "rank": 20,
+      "name": "Dana, Dylan",
+      "key": "dana,dylan",
+      "weeksEntered": 12,
+      "total": 109,
+      "tbAvg": 12.09
+    },
+    {
+      "rank": 21,
+      "name": "Dipaola, Paul",
+      "key": "dipaola,paul",
+      "weeksEntered": 12,
+      "total": 109,
+      "tbAvg": 16.36
+    },
+    {
+      "rank": 22,
+      "name": "Martin, Daniel",
+      "key": "martin,daniel",
+      "weeksEntered": 12,
+      "total": 108,
+      "tbAvg": 11.36
+    },
+    {
+      "rank": 23,
+      "name": "Branom, Amanda",
+      "key": "branom,amanda",
+      "weeksEntered": 12,
+      "total": 107,
+      "tbAvg": 10.45
+    },
+    {
+      "rank": 24,
+      "name": "Johnson, Juanita",
+      "key": "johnson,juanita",
+      "weeksEntered": 12,
+      "total": 107,
+      "tbAvg": 11.18
+    },
+    {
+      "rank": 25,
+      "name": "Branom, Doug",
+      "key": "branom,doug",
+      "weeksEntered": 12,
+      "total": 107,
+      "tbAvg": 12.09
+    },
+    {
+      "rank": 26,
+      "name": "Garcia, Emma",
+      "key": "garcia,emma",
+      "weeksEntered": 12,
+      "total": 106,
+      "tbAvg": 10.27
+    },
+    {
+      "rank": 27,
+      "name": "Gilkey, Jenn",
+      "key": "gilkey,jenn",
+      "weeksEntered": 12,
+      "total": 106,
+      "tbAvg": 10.45
+    },
+    {
+      "rank": 28,
+      "name": "Parker, Nick",
+      "key": "parker,nick",
+      "weeksEntered": 12,
+      "total": 106,
+      "tbAvg": 10.82
+    },
+    {
+      "rank": 29,
+      "name": "Tomasi, K and A",
+      "key": "tomasi,k and a",
+      "weeksEntered": 12,
+      "total": 106,
+      "tbAvg": 11.45
+    },
+    {
+      "rank": 30,
+      "name": "Bunce, Peggy",
+      "key": "bunce,peggy",
+      "weeksEntered": 12,
+      "total": 106,
+      "tbAvg": 12.09
+    },
+    {
+      "rank": 31,
+      "name": "Hoover, Bruce",
+      "key": "hoover,bruce",
+      "weeksEntered": 12,
+      "total": 105,
+      "tbAvg": 10.73
+    },
+    {
+      "rank": 32,
+      "name": "Kuidis, Deb",
+      "key": "kuidis,deb",
+      "weeksEntered": 12,
+      "total": 105,
+      "tbAvg": 11
+    },
+    {
+      "rank": 33,
+      "name": "Hoover, Scott",
+      "key": "hoover,scott",
+      "weeksEntered": 12,
+      "total": 104,
+      "tbAvg": 11.27
+    },
+    {
+      "rank": 34,
+      "name": "Martin, Stan",
+      "key": "martin,stan",
+      "weeksEntered": 12,
+      "total": 104,
+      "tbAvg": 11.64
+    },
+    {
+      "rank": 35,
+      "name": "Earls, Mitch",
+      "key": "earls,mitch",
+      "weeksEntered": 12,
+      "total": 104,
+      "tbAvg": 11.73
+    },
+    {
+      "rank": 36,
+      "name": "Covington, Peggy Not Sue",
+      "key": "covington,peggy not sue",
+      "weeksEntered": 12,
+      "total": 104,
+      "tbAvg": 11.91
+    },
+    {
+      "rank": 37,
+      "name": "Dana, Mitch",
+      "key": "dana,mitch",
+      "weeksEntered": 12,
+      "total": 103,
+      "tbAvg": 9.73
+    },
+    {
+      "rank": 38,
+      "name": "Crow, Zach",
+      "key": "crow,zach",
+      "weeksEntered": 12,
+      "total": 103,
+      "tbAvg": 17.73
+    },
+    {
+      "rank": 39,
+      "name": "Tedstrom, Martha",
+      "key": "tedstrom,martha",
+      "weeksEntered": 12,
+      "total": 102,
+      "tbAvg": 11
+    },
+    {
+      "rank": 40,
+      "name": "Tedstrom, Doug",
+      "key": "tedstrom,doug",
+      "weeksEntered": 12,
+      "total": 102,
+      "tbAvg": 11.91
+    },
+    {
+      "rank": 41,
+      "name": "Stanovcak, Joe",
+      "key": "stanovcak,joe",
+      "weeksEntered": 12,
+      "total": 101,
+      "tbAvg": 9.45
+    },
+    {
+      "rank": 42,
+      "name": "Velletta, Jim",
+      "key": "velletta,jim",
+      "weeksEntered": 12,
+      "total": 101,
+      "tbAvg": 11.09
+    },
+    {
+      "rank": 43,
+      "name": "Haines, Rob",
+      "key": "haines,rob",
+      "weeksEntered": 12,
+      "total": 101,
+      "tbAvg": 15.82
+    },
+    {
+      "rank": 44,
+      "name": "Kemper, Dale",
+      "key": "kemper,dale",
+      "weeksEntered": 11,
+      "total": 100,
+      "tbAvg": 12.2
+    },
+    {
+      "rank": 45,
+      "name": "Mons, Mike",
+      "key": "mons,mike",
+      "weeksEntered": 12,
+      "total": 100,
+      "tbAvg": 13.55
+    },
+    {
+      "rank": 46,
+      "name": "Harmon, Mark",
+      "key": "harmon,mark",
+      "weeksEntered": 11,
+      "total": 97,
+      "tbAvg": 10.6
+    },
+    {
+      "rank": 47,
+      "name": "Stanovcak, Joshua",
+      "key": "stanovcak,joshua",
+      "weeksEntered": 12,
+      "total": 97,
+      "tbAvg": 10.82
+    },
+    {
+      "rank": 48,
+      "name": "Thorpe, Ryan",
+      "key": "thorpe,ryan",
+      "weeksEntered": 12,
+      "total": 97,
+      "tbAvg": 11.18
+    },
+    {
+      "rank": 48,
+      "name": "Earls, Gavin",
+      "key": "earls,gavin",
+      "weeksEntered": 12,
+      "total": 97,
+      "tbAvg": 11.18
+    },
+    {
+      "rank": 50,
+      "name": "Andersen, Harry",
+      "key": "andersen,harry",
+      "weeksEntered": 12,
+      "total": 97,
+      "tbAvg": 13.36
+    },
+    {
+      "rank": 51,
+      "name": "Wilson, Jim",
+      "key": "wilson,jim",
+      "weeksEntered": 12,
+      "total": 95,
+      "tbAvg": 15
+    },
+    {
+      "rank": 52,
+      "name": "Chapman, Chris",
+      "key": "chapman,chris",
+      "weeksEntered": 9,
+      "total": 78,
+      "tbAvg": 17.5
+    },
+    {
+      "rank": 53,
+      "name": "Harkrider, Mike",
+      "key": "harkrider,mike",
+      "weeksEntered": 10,
+      "total": 71,
+      "tbAvg": 13.67
+    }
+  ]
+}
