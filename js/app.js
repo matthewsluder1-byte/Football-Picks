@@ -485,10 +485,12 @@ function renderSweat(v) {
 }
 
 /** One "root for" row: team logo, TEAM over OTHER, your pick, chance before -> after. */
-function sweatRow(gid, team, other, from, to, extra = '') {
+function sweatRow(gid, team, other, from, to, extra = '', below = '') {
   return `<li><span class="teamchip">${teamLogo(gid, team)}${esc(team)}</span><span class="muted small">over ${esc(other)}</span>${extra}
-    <span class="num"><span class="from">${pctS(from)}</span> → <span class="to">${pctS(to)}</span></span></li>`;
+    <span class="num"><span class="from">${pctS(from)}</span> → <span class="to">${pctS(to)}</span></span>${below}</li>`;
 }
+/** "Last, F." for tight spots. */
+const shortName = pid => { const [l = '', f = ''] = display(pid).replace(/["“”][^"“”]*["“”]/g, '').split(',').map(x => x.trim()); return f ? `${l}, ${f[0]}.` : l; };
 
 function sweatWeekHtml() {
   if (!S.weekData) return `<p class="note">No picks saved for week ${S.week} yet. Import the grid to see your path to victory.</p>`;
@@ -560,18 +562,45 @@ function sweatSeasonHtml(st) {
   if (!mine) return '';
   const row = st.rows.find(r => r.pid === me);
   const sw = (o.swing || []).filter(s => s.ifTeam != null && s.ifOther != null && Math.abs(s.ifTeam - s.ifOther) >= 0.003).slice(0, 8);
-  const rivals = st.rows.filter(r => r.pid !== me && Math.abs(r.total - (row?.total ?? 0)) <= 3).sort((a, b) => b.total - a.total).slice(0, 6);
+  const myTotal = row?.total ?? 0;
+  // Rivals: everyone within 3 picks of you, plus whoever holds a top-3 spot right now.
+  const rivals = st.rows.filter(r => r.pid !== me && (Math.abs(r.total - myTotal) <= 3 || r.rank <= 3)).sort((a, b) => b.total - a.total).slice(0, 8);
+  // This week's picks (the week the season odds are simulating), to say who each result helps you against.
+  const wk = S.week === S.currentWeek ? S.weekData : null;
+  const pickOf = (pid, gid) => wk?.picks?.[pid]?.[gid];
+  const weekScore = wk ? new Map(scorePlayers(wk, eventsById(), now()).map(s => [s.pid, s])) : new Map();
+  const names = list => list.map(r => esc(shortName(r.pid))).join(', ');
+  const rivalLine = s => {
+    if (!wk) return '';
+    const mineP = pickOf(me, s.gameId);
+    if (!isTeam(mineP)) return '';
+    // Net picks vs a rival if s.team wins: (you picked it) - (they picked it).
+    const gain = rivals.filter(r => { const p = pickOf(r.pid, s.gameId); return isTeam(p) && (mineP === s.team ? 1 : 0) - (p === s.team ? 1 : 0) > 0; });
+    const lose = rivals.filter(r => { const p = pickOf(r.pid, s.gameId); return isTeam(p) && (mineP === s.team ? 1 : 0) - (p === s.team ? 1 : 0) < 0; });
+    if (!gain.length && !lose.length) return `<div class="rv muted">Your rivals picked the same side as you; this one helps through the rest of the pool.</div>`;
+    return `<div class="rv">If ${esc(s.team)} wins: ${gain.length ? `<span class="ok">+1 on ${names(gain)}</span>` : ''}${gain.length && lose.length ? ' · ' : ''}${lose.length ? `<span class="bad">−1 on ${names(lose)}</span>` : ''}</div>`;
+  };
+  const rivalRow = r => {
+    const gap = r.total - myTotal;
+    const ws = weekScore.get(r.pid), mws = weekScore.get(me);
+    const differ = wk ? wk.games.filter(g => { const res = gameResult(eventsById().get(g.id)); const a = pickOf(me, g.id), b = pickOf(r.pid, g.id); return !res && isTeam(a) && isTeam(b) && a !== b; }).length : 0;
+    const ro = o.players[r.pid];
+    const projGap = ro ? ro.expTotal - mine.expTotal : null;
+    const sign = x => (x > 0 ? `+${x}` : x < 0 ? `−${-x}` : 'tied');
+    return `<li>${plink(r.pid)}<span class="num ${gap > 0 ? 'bad' : gap < 0 ? 'ok' : ''}">${sign(gap)}</span>
+      <span class="sub">${r.total} right${r.rank <= 3 ? ` · rank ${r.rank}` : ''}${ws && mws ? ` · this week ${ws.correct}–${mws.correct}` : ''}${wk ? ` · ${differ ? `${differ} game${differ === 1 ? '' : 's'} left you picked differently` : 'same picks on the games left'}` : ''}${ro ? ` · top 3 ${pctS(ro.top3)}` : ''}${projGap != null ? ` · projected ${projGap >= 0.05 ? `+${projGap.toFixed(1)}` : projGap <= -0.05 ? `−${(-projGap).toFixed(1)}` : 'even'} at the end` : ''}</span></li>`;
+  };
   return `<section class="odds sweat">
     <div><div class="eyebrow">Season prize · cheer for</div>
       <div class="big"><b>${pctS(mine.top3)}</b> <span>chance to finish top 3</span></div>
       <div class="statrow"><span class="chip">1st ${pctS(mine.p1)}</span><span class="chip">2nd ${pctS(mine.p2)}</span><span class="chip">3rd ${pctS(mine.p3)}</span>${row ? `<span class="chip me">rank ${row.rank} · ${row.total} right</span>` : ''}</div>
-      ${sw.length ? `<h3>This week's games, for your season</h3><ul class="roots">${sw.map(s => sweatRow(s.gameId, s.team, s.other, s.ifOther, s.ifTeam)).join('')}</ul>
-        <p class="note2">Your chance to finish top 3 if each game goes the wrong way → the right way. These help because of how the players around you picked.</p>`
+      ${sw.length ? `<h3>This week's games, for your season</h3><ul class="roots">${sw.map(s => sweatRow(s.gameId, s.team, s.other, s.ifOther, s.ifTeam, '', rivalLine(s))).join('')}</ul>
+        <p class="note2">Your chance to finish top 3 if each game goes the wrong way → the right way, and what that result does to you against each rival who picked differently.</p>`
         : `<p class="note2">No games left this week that move your season odds. Next week's guide shows up once its grid is imported.</p>`}
     </div>
     <div><div class="eyebrow">Your season rivals</div>
-      <ul class="rank-list">${rivals.map(r => `<li>${plink(r.pid)}<span class="num">${r.total} <span class="muted small">${r.total > (row?.total ?? 0) ? `+${r.total - row.total}` : r.total < (row?.total ?? 0) ? `−${row.total - r.total}` : 'tied'}</span></span></li>`).join('')}</ul>
-      <p class="note2">Players within 3 picks of you. When you're out of a week, you want them to have a bad one too.</p>
+      <ul class="rank-list rivals">${rivals.map(rivalRow).join('')}</ul>
+      <p class="note2">Everyone within 3 picks of you, plus the current top 3. The number is how far ahead (red) or behind (green) of you they are. "This week" is their right picks vs yours so far.</p>
     </div>
   </section>`;
 }
