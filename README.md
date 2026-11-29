@@ -151,7 +151,8 @@ tests/          browser test page + real fixtures
   picks are saved). Skipped weeks score 0 at each player's own skip rate (from Weeks Entered). Ties on
   total go to the lower average Monday miss. Code: `js/seasonodds.js`.
 - **Sweat tab:** a game-day dashboard. Two tiles up top (your week: win % or "Out"; your season top-3
-  chance), then every game as a scoreboard row: status and clock, scores, who to root for with their live
+  chance), then only the games that matter (not over yet, and the result moves your week or season odds by
+  3 points or more; smaller effects are mostly simulation noise), biggest first, as scoreboard rows: status and clock, scores, who to root for with their live
   win %, and a badge for how much the result moves you (season top-3 points, or week points while you can
   still win the week). Tap a game for the details: your week and season chances if it goes each way, which
   rivals it gains or costs you a pick against, your pick and the pool split, your analysts' pick and the

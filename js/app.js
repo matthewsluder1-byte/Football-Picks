@@ -546,8 +546,17 @@ function sweatHtml(st) {
   const seasonTile = `<div class="tile"><span class="eyebrow">Season top 3</span><b class="acc">${sMine ? pctS(sMine.top3) : '…'}</b><span class="small muted">${row ? `rank ${row.rank} · ${row.total} right` : 'working it out'}</span></div>`;
 
   // ---- games ----
-  const order = e => (e.state === 'in' ? 0 : e.state === 'pre' ? 1 : 2);
-  const events = [...S.board.events].sort((a, b) => order(a) - order(b) || Date.parse(a.date) - Date.parse(b.date));
+  // Only the games that matter: not over yet, and the result moves your week or season odds by 3 points or more
+  // (smaller effects are mostly simulation noise).
+  const impactOf = e => {
+    if (gameResult(e)) return 0;
+    const ws = o?.swing.find(x => x.gameId === e.id), ss = seasonWeek ? so?.swing?.find(x => x.gameId === e.id) : null;
+    const w = !out && ws?.ifTeam != null && ws?.ifOther != null ? ws.ifTeam - ws.ifOther : 0;
+    const sz = ss?.ifTeam != null && ss?.ifOther != null ? ss.ifTeam - ss.ifOther : 0;
+    return Math.max(w, sz);
+  };
+  const events = S.board.events.filter(e => impactOf(e) >= 0.03).sort((a, b) => impactOf(b) - impactOf(a));
+  const leftCount = S.board.events.filter(e => !gameResult(e)).length;
   const rivals = st?.rows ? st.rows.filter(r => r.pid !== me && (Math.abs(r.total - (row?.total ?? 0)) <= 3 || r.rank <= 3)).sort((a, b) => b.total - a.total).slice(0, 8) : [];
   const pickOf = (pid, gid) => wk?.picks?.[pid]?.[gid];
   const rivalLine = (gid, team) => {
@@ -607,9 +616,10 @@ function sweatHtml(st) {
       return `<li data-pid="${esc(r.pid)}"><span class="rk ${r.rank <= 3 ? `r${r.rank}` : ''}">${r.rank}</span><span class="who">${plink(r.pid)}</span><span class="pctcell"><b class="${gap > 0 ? 'bad' : gap < 0 ? 'ok' : 'muted'}">${gap > 0 ? `+${gap}` : gap < 0 ? `−${-gap}` : 'tied'}</b><span class="muted small">${pctS(so.players[r.pid]?.top3)}</span></span></li>`;
     }).join('')}</ul>` : '';
   return `<div class="tiles">${weekTile}${seasonTile}</div>
-    <div class="section-title"><h2>Sweat board</h2><span class="muted small">tap a game for what it means</span></div>
+    <div class="section-title"><h2>Games that matter</h2><span class="muted small">${events.length} of ${leftCount} left · biggest first · tap for details</span></div>
     ${hidden ? `<p class="note2">${hidden} picks still hidden: re-paste after the noon Central lock for exact effects.</p>` : ''}
-    <div class="sgl">${events.map(card).join('')}</div>
+    ${events.length ? `<div class="sgl">${events.map(card).join('')}</div>`
+      : `<p class="empty">${leftCount ? (so ? 'None of the games left moves your odds by 3 points or more.' : 'Working out which games matter…') : 'All games are over this week.'}</p>`}
     ${rivalsHtml}`;
 }
 
