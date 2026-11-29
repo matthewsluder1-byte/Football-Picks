@@ -150,14 +150,13 @@ tests/          browser test page + real fixtures
   with the pool (measured from their saved picks, leaning on the pool-wide rate until about 4 weeks of
   picks are saved). Skipped weeks score 0 at each player's own skip rate (from Weeks Entered). Ties on
   total go to the lower average Monday miss. Code: `js/seasonodds.js`.
-- **Sweat tab:** this week on top, the season below.
-  - *Path to victory* while you can still win the week: your chance, must-win games, key games (your
-    chance if each goes the wrong way → the right way), your most likely winning path (how often each
-    result happens in the simulated finishes where you win), and who you're chasing.
-  - *Out this week* note once you can't win it (your max is below the leader's total, or no simulated
-    finish has you winning), with who's still alive.
-  - *Season cheer-for*: this week's games ranked by how much each result moves your chance to finish
-    top 3 (from the season simulation), and your season rivals (players within 3 picks of you).
+- **Sweat tab:** a game-day dashboard. Two tiles up top (your week: win % or "Out"; your season top-3
+  chance), then every game as a scoreboard row: status and clock, scores, who to root for with their live
+  win %, and a badge for how much the result moves you (season top-3 points, or week points while you can
+  still win the week). Tap a game for the details: your week and season chances if it goes each way, which
+  rivals it gains or costs you a pick against, your pick and the pool split, your analysts' pick and the
+  line. Below: your rivals (everyone within 3 picks of you plus the current top 3) with the season gap
+  and their top-3 chance.
 - **Player card:** tap any name. Right so far, max possible, chance to win the week, projected total,
   whether they're out, the games they need (their chance if that game goes wrong → right, with
   "must win" when losing it ends their week), their line on the chart next to yours, and their season line.
