@@ -4,7 +4,7 @@ A static page (HTML + JavaScript, no backend) that tracks a straight-up pick'em 
 footballfrenzyonline.com: picks pasted in, live scores from ESPN, and (Phase 2) live odds of
 winning the week.
 
-Status: **Phase 3** (picks, scores, odds, hosted on GitHub Pages with saving from any device). Phase 4 adds my own picks.
+Status: **Phase 4** (picks, scores, odds, season standings and charts, hosted on GitHub Pages with saving from any device, plus my own picks from four analyst agents).
 
 Live site: https://matthewsluder1-byte.github.io/Football-Picks/
 
@@ -117,6 +117,11 @@ js/demo.js      demo picks for week 10 replay (never saved)
 js/season.js    week winners and season standings
 js/history.js   win % over time (odds recomputed at each lock and quarter end)
 js/chart.js     the line chart (inline SVG) and its hover readout
+js/mypicks.js   grading my picks and each analyst (Phase 4)
+tools/week-games.ps1   a week's games from ESPN as JSON (for /my-picks)
+tools/consensus.ps1    combines the analysts' verdicts into my picks (Phase 4)
+.claude/agents/analyst-*.md      the four analysts
+.claude/skills/my-picks/SKILL.md the /my-picks command
 tools/serve.ps1 local server
 tests/          browser test page + real fixtures
 ```
@@ -176,3 +181,31 @@ a new token, remove the old one from the Import tab, paste the new one, and clic
 
 **Local server** (`tools\serve.ps1`) still saves straight to the `data` folder. Commit and push
 those files to put them on the site.
+
+## My picks (Phase 4)
+
+Run **`/my-picks`** here in Claude Code (optionally `/my-picks 13` for a given week) before picks lock:
+Wednesday or Thursday for the whole week, and again Saturday night or Sunday morning if you want the
+latest injury news. It uses your Claude Code plan, with no paid APIs or keys.
+
+1. `tools\week-games.ps1` lists the week's games from ESPN; only games that haven't started get picks.
+2. Four analyst agents run at the same time, each on its own: **Scheme & Personnel**, **Situational &
+   Trends**, **Injury & Availability**, and **Market**. Only the Market analyst sees the betting line, and
+   none of them sees another's work. Each picks every game with a confidence (50-99%) and a one-line reason.
+3. `tools\consensus.ps1` combines them: each verdict becomes a win probability, averaged on the log-odds
+   scale and weighted by that analyst's season record (equal weights until an analyst has 16 graded picks,
+   then 0.25 at a 50% hit rate up to 2.0 at about 73%). Games that have already kicked off keep the pick
+   made before kickoff.
+4. The command shows a table of picks, commits `data/`, and pushes, so the site shows them.
+
+Files: `data/<season>/mypicks/week-<N>.json` (my picks plus every analyst's verdict) and
+`data/<season>/mypicks/raw/week-<N>-<analyst>.json` (the log of everything each analyst said).
+
+On the site: each game card has **My pick: CIN 70% · 3 of 4 analysts agree** (tap for the four analysts and
+their reasons), the Picks grid has a **My picks (analysts)** row at the top, and the Season tab has **My
+analysts**: right, graded and hit rate for the consensus, each analyst, and your own pool picks on the same games.
+
+These are suggestions: enter them on footballfrenzyonline.com yourself.
+
+The analyst agents are defined in `.claude/agents/`. A Claude Code session started before they existed
+won't see them; `/my-picks` then runs general-purpose agents with the same instructions.

@@ -1,0 +1,74 @@
+{
+    "agent":  "situational",
+    "season":  2026,
+    "week":  12,
+    "updatedAt":  "2026-11-28T04:45:43.0964584Z",
+    "games":  [
+                  {
+                      "id":  "401873087",
+                      "pick":  "CIN",
+                      "confidence":  74,
+                      "why":  "Bengals +83 and 3-1 last four, home in cold outdoor late-November spot; Saints dropped two straight and scored 13 at Chicago."
+                  },
+                  {
+                      "id":  "401873088",
+                      "pick":  "NYG",
+                      "confidence":  66,
+                      "why":  "Giants won two of last three, including at Philadelphia; Colts are -86 and were routed 26-3, though they have extra rest."
+                  },
+                  {
+                      "id":  "401873089",
+                      "pick":  "NYJ",
+                      "confidence":  53,
+                      "why":  "Dolphins have lost four straight and can\u0027t score; Jets carry momentum from a road win, offset by a tough travel loop."
+                  },
+                  {
+                      "id":  "401873084",
+                      "pick":  "MIN",
+                      "confidence":  73,
+                      "why":  "Falcons lost three straight by 86-30 combined; Vikings are solid at home in the dome despite Atlanta\u0027s bye rest."
+                  },
+                  {
+                      "id":  "401873090",
+                      "pick":  "JAX",
+                      "confidence":  84,
+                      "why":  "Jaguars (+120) beat Tennessee 40-23 two weeks ago; Titans are 1-9 and just allowed 51 points."
+                  },
+                  {
+                      "id":  "401873085",
+                      "pick":  "HOU",
+                      "confidence":  66,
+                      "why":  "Ravens have lost six straight; Texans are +37 and get 10 days of rest after Thursday\u0027s 26-3 win."
+                  },
+                  {
+                      "id":  "401873093",
+                      "pick":  "NE",
+                      "confidence":  66,
+                      "why":  "Patriots are rested off their bye; Chargers are 1-9 and just lost at home to the 3-8 Jets."
+                  },
+                  {
+                      "id":  "401873092",
+                      "pick":  "WSH",
+                      "confidence":  68,
+                      "why":  "Commanders won two straight; Cardinals lost three straight while scoring 3, 6 and 7 points, and are -132."
+                  },
+                  {
+                      "id":  "401873091",
+                      "pick":  "SF",
+                      "confidence":  63,
+                      "why":  "49ers are 9-1, at home and won the Week 5 meeting; Seattle\u0027s bye rest and stingy defense keep it close."
+                  },
+                  {
+                      "id":  "401873086",
+                      "pick":  "CLE",
+                      "confidence":  69,
+                      "why":  "Browns are rested off their bye at home; Raiders have lost three straight and travel east for a cold night game."
+                  },
+                  {
+                      "id":  "401873094",
+                      "pick":  "TB",
+                      "confidence":  55,
+                      "why":  "Bucs\u0027 positive point differential at 3-7 signals bad luck; home Monday division game against a Carolina team that is -15."
+                  }
+              ]
+}

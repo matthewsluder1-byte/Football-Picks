@@ -151,3 +151,10 @@ dialog.card::backdrop { background: rgb(0 0 0 / .45); }
 .season td.wk.open { color: var(--muted); font-style: italic; }
 .season tr.me th, .season tr.me td { background: var(--me-bg); font-weight: 600; }
 .season .pname { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+
+/* My picks (Phase 4) */
+.model { font-size: 12px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.model summary { cursor: pointer; }
+.model ul { list-style: none; padding: 0; margin: 4px 0 0; }
+.model li { padding: 2px 0; }
+.grid tr.model th, .grid tr.model td { border-bottom: 2px solid var(--line); font-style: italic; }

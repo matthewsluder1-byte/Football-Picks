@@ -1,0 +1,74 @@
+{
+    "agent":  "scheme",
+    "season":  2026,
+    "week":  12,
+    "updatedAt":  "2026-11-28T04:44:49.4304414Z",
+    "games":  [
+                  {
+                      "id":  "401873087",
+                      "pick":  "CIN",
+                      "confidence":  70,
+                      "why":  "Burrow-led offense should exploit a Saints line that has let Shough get hit 107 times, despite New Orleans\u0027 edge rushers."
+                  },
+                  {
+                      "id":  "401873088",
+                      "pick":  "NYG",
+                      "confidence":  62,
+                      "why":  "Colts rank last in offensive EPA and turn to a rusty Richardson; the Giants are the more complete, efficient team."
+                  },
+                  {
+                      "id":  "401873089",
+                      "pick":  "NYJ",
+                      "confidence":  66,
+                      "why":  "Miami allows 7.7 yards per pass attempt, its right tackle is struggling, and McCord hasn\u0027t thrown a touchdown pass."
+                  },
+                  {
+                      "id":  "401873084",
+                      "pick":  "MIN",
+                      "confidence":  76,
+                      "why":  "Minnesota\u0027s league-best 46% pressure rate meets Penix, who ranks fourth-worst in EPA under pressure."
+                  },
+                  {
+                      "id":  "401873090",
+                      "pick":  "JAX",
+                      "confidence":  85,
+                      "why":  "Jacksonville\u0027s vertical passing game faces a Titans secondary allowing 7.9 air yards per attempt and 134 points in three games."
+                  },
+                  {
+                      "id":  "401873085",
+                      "pick":  "HOU",
+                      "confidence":  66,
+                      "why":  "Will Anderson\u0027s league-leading pass rush faces a pass-heavy Brissett offense that has absorbed 112 QB hits."
+                  },
+                  {
+                      "id":  "401873093",
+                      "pick":  "LAC",
+                      "confidence":  54,
+                      "why":  "Both teams start backup QBs; the Chargers\u0027 heavy motion attacks a Patriots defense weak against motion."
+                  },
+                  {
+                      "id":  "401873092",
+                      "pick":  "WSH",
+                      "confidence":  64,
+                      "why":  "Daniels outclasses backup Josh Johnson, and Arizona\u0027s defense is in flux after firing its coordinator."
+                  },
+                  {
+                      "id":  "401873091",
+                      "pick":  "SEA",
+                      "confidence":  53,
+                      "why":  "Seattle\u0027s top-five pass rush and run defense face Mac Jones and a backup right tackle; Purdy\u0027s absence erases the 49ers\u0027 edge."
+                  },
+                  {
+                      "id":  "401873086",
+                      "pick":  "CLE",
+                      "confidence":  66,
+                      "why":  "The Raiders allow the most points with weak pass-rush and run-stop win rates, while Watson is in form."
+                  },
+                  {
+                      "id":  "401873094",
+                      "pick":  "TB",
+                      "confidence":  60,
+                      "why":  "Carolina\u0027s anemic pass rush cannot exploit Mayfield\u0027s sack problem, and Tampa\u0027s run game provides balance."
+                  }
+              ]
+}

@@ -1,0 +1,74 @@
+{
+    "agent":  "injury",
+    "season":  2026,
+    "week":  12,
+    "updatedAt":  "2026-11-28T04:45:01.2506622Z",
+    "games":  [
+                  {
+                      "id":  "401873087",
+                      "pick":  "CIN",
+                      "confidence":  73,
+                      "why":  "Bengals near full strength (Higgins only questionable); Saints lose TE Juwan Johnson with both starting tackles questionable."
+                  },
+                  {
+                      "id":  "401873088",
+                      "pick":  "NYG",
+                      "confidence":  68,
+                      "why":  "Colts without CB Charvarius Ward, OT Jalen Travis, Tillery and McGowan; Giants lose only DT Shelby Harris to illness."
+                  },
+                  {
+                      "id":  "401873089",
+                      "pick":  "NYJ",
+                      "confidence":  57,
+                      "why":  "Both teams fairly healthy; Geno Smith starts for Jets while Dolphins miss CB Julius Brents and WR Jared Wayne."
+                  },
+                  {
+                      "id":  "401873084",
+                      "pick":  "MIN",
+                      "confidence":  67,
+                      "why":  "Vikings miss Addison and Darrisaw, but Falcons lose WRs Branch and Dotson, G Bergeron and two defensive backs."
+                  },
+                  {
+                      "id":  "401873090",
+                      "pick":  "JAX",
+                      "confidence":  78,
+                      "why":  "Jaguars miss Parker Washington and Tuten, but Titans lack CB Flott and S Burgess with shaky tackles."
+                  },
+                  {
+                      "id":  "401873085",
+                      "pick":  "HOU",
+                      "confidence":  53,
+                      "why":  "Texans lose DE Danielle Hunter, but Ravens miss DT Madubuike, a starting guard and safety; Lamar undesignated."
+                  },
+                  {
+                      "id":  "401873093",
+                      "pick":  "NE",
+                      "confidence":  54,
+                      "why":  "Both starting QBs out; DeVito has more experience than first-time starter Uiagalelei, though NE lacks Brown and Doubs."
+                  },
+                  {
+                      "id":  "401873092",
+                      "pick":  "WSH",
+                      "confidence":  68,
+                      "why":  "Cardinals start veteran backup Josh Johnson with Carson Beck out; Commanders miss only CB Amik Robertson."
+                  },
+                  {
+                      "id":  "401873091",
+                      "pick":  "SF",
+                      "confidence":  52,
+                      "why":  "Purdy out for Mac Jones, but Seahawks lose OT Lucas, G Nelson and DT Reed; near coin flip."
+                  },
+                  {
+                      "id":  "401873086",
+                      "pick":  "CLE",
+                      "confidence":  68,
+                      "why":  "Raiders start rookie Mendoza, lose three DTs and Powers-Johnson, with Bowers questionable; Browns miss only DE Barnett."
+                  },
+                  {
+                      "id":  "401873094",
+                      "pick":  "CAR",
+                      "confidence":  54,
+                      "why":  "No Monday injury report found yet; slight lean to the better-record Panthers on team quality."
+                  }
+              ]
+}

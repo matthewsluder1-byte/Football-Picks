@@ -64,3 +64,17 @@ test('chart ends at the real result: the leader at 100%', async () => {
   eq(pts.at(-1).players, { a: 1, b: 0 });
   ok(pts[0].players.a > 0.2 && pts[0].players.a < 0.8, `before kickoff a is ${pts[0].players.a}`);
 });
+
+// ---------- my picks ----------
+import { analystRecord } from '../js/mypicks.js';
+test('analysts graded on final games only; ties skipped; your pool picks on the same games', () => {
+  const tie = { ...fin('g1', 17, 17), id: 'g1' };
+  const pending = { ...fin('g2', 0, 0), id: 'g2', state: 'pre', completed: false };
+  const mine = { games: [
+    { id: 'g0', pick: 'HHH', verdicts: { scheme: { pick: 'HHH' }, market: { pick: 'AAA' } } },
+    { id: 'g1', pick: 'HHH', verdicts: { scheme: { pick: 'HHH' }, market: { pick: 'HHH' } } },
+    { id: 'g2', pick: 'AAA', verdicts: { scheme: { pick: 'AAA' }, market: { pick: 'AAA' } } },
+  ] };
+  const rec = analystRecord([{ mine, events: evs(fin('g0', 3, 10), tie, pending), myPoolPicks: { g0: 'AAA', g1: 'HHH' } }]);
+  eq(rec, { consensus: { right: 1, graded: 1 }, scheme: { right: 1, graded: 1 }, market: { right: 0, graded: 1 }, you: { right: 0, graded: 1 } });
+});

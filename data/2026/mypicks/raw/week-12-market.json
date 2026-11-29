@@ -1,0 +1,74 @@
+{
+    "agent":  "market",
+    "season":  2026,
+    "week":  12,
+    "updatedAt":  "2026-11-28T04:44:27.5405376Z",
+    "games":  [
+                  {
+                      "id":  "401873087",
+                      "pick":  "CIN",
+                      "confidence":  82,
+                      "why":  "Bengals are 9.5-point favorites; the moneyline implies about 82% after removing the margin, and the line is steady."
+                  },
+                  {
+                      "id":  "401873088",
+                      "pick":  "NYG",
+                      "confidence":  71,
+                      "why":  "Giants are 5.5-point road favorites; the moneyline implies about 71% and the line hasn\u0027t moved."
+                  },
+                  {
+                      "id":  "401873089",
+                      "pick":  "NYJ",
+                      "confidence":  68,
+                      "why":  "Jets are 5.5-point road favorites; the moneyline implies about 68% in a low-total game."
+                  },
+                  {
+                      "id":  "401873084",
+                      "pick":  "MIN",
+                      "confidence":  75,
+                      "why":  "Vikings are favored by 6.5 to 7; the moneyline implies about 76%, with a slight move toward Atlanta."
+                  },
+                  {
+                      "id":  "401873090",
+                      "pick":  "JAX",
+                      "confidence":  89,
+                      "why":  "Jaguars are 14.5-point favorites, up from 14; the moneyline implies about 89%, the biggest edge on the slate."
+                  },
+                  {
+                      "id":  "401873085",
+                      "pick":  "HOU",
+                      "confidence":  73,
+                      "why":  "Texans are 6.5-point home favorites; the moneyline implies about 73% and the line is steady."
+                  },
+                  {
+                      "id":  "401873093",
+                      "pick":  "NE",
+                      "confidence":  55,
+                      "why":  "Patriots are short favorites, trimmed to 2.5; a 36.5 total points to a close, low-scoring game, about 55%."
+                  },
+                  {
+                      "id":  "401873092",
+                      "pick":  "WSH",
+                      "confidence":  74,
+                      "why":  "Commanders are 6.5-point road favorites; the moneyline implies about 74%."
+                  },
+                  {
+                      "id":  "401873091",
+                      "pick":  "SF",
+                      "confidence":  54,
+                      "why":  "Covers\u0027 newest board has the 49ers at -2.5, against an older SEA -1.5 consensus; a near coin flip leaning San Francisco."
+                  },
+                  {
+                      "id":  "401873086",
+                      "pick":  "CLE",
+                      "confidence":  68,
+                      "why":  "Browns opened and remain 4.5-point favorites; the moneyline implies about 68%, and the total dropped to 39.5."
+                  },
+                  {
+                      "id":  "401873094",
+                      "pick":  "TB",
+                      "confidence":  60,
+                      "why":  "Buccaneers are favored by 2.5 to 3 at home, unchanged since opening; the moneyline implies about 60%."
+                  }
+              ]
+}

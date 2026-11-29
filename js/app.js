@@ -10,6 +10,7 @@ import { demoWeek, DEMO } from './demo.js';
 import { seasonStandings, weekSummary } from './season.js';
 import { winHistory } from './history.js';
 import { lineChart, attachChartHover } from './chart.js';
+import { analystRecord, AGENT_NAMES } from './mypicks.js';
 
 const S = {
   config: null, roster: [], index: null,
@@ -21,7 +22,7 @@ const S = {
   hist: null, histKey: '', histCache: new Map(), histRun: 0,   // win-% over time
   pastWeeks: new Map(),                                       // week -> { data, board } for Season
   seasonSort: { key: 'rank', dir: 1 }, seasonRun: 0,
-  cardPid: null,
+  cardPid: null, mine: null,                                  // my picks for this week (Phase 4)
 };
 const plink = pid => `<button class="plink" data-pid="${esc(pid)}">${esc(display(pid))}</button>`;
 const now = () => (S.replay?.at ?? Date.now());
@@ -106,7 +107,10 @@ function buildWeekSelect() {
 async function loadWeek(w) {
   S.week = w;
   $('#weekSel').value = w;
-  S.weekData = await loadJSON(`data/${S.season}/week-${w}.json`, null);
+  [S.weekData, S.mine] = await Promise.all([
+    loadJSON(`data/${S.season}/week-${w}.json`, null),
+    loadJSON(`data/${S.season}/mypicks/week-${w}.json`, null),   // Phase 4: my picks from /my-picks
+  ]);
   S.roster = S.savedRoster;
   if (!S.weekData && S.replay && S.season === DEMO.season && w === DEMO.week) {
     const d = await demoWeek();
@@ -251,6 +255,7 @@ function renderLive() {
       ${e.state === 'in' && e.downDistance ? `<div class="sit">${esc(e.downDistance)}${e.redZone ? ' · <b>red zone</b>' : ''}</div>` : ''}
       <div class="line muted">${line}</div>
       ${pool}
+      ${modelHtml(e.id, res)}
     </article>`;
   });
   const note = S.weekData ? '' : `<p class="note">No picks saved for week ${S.week}. Use <b>Import</b> to paste the grid.</p>`;
@@ -258,13 +263,41 @@ function renderLive() {
   return `${note}${renderOddsCard()}${hist}<section class="games">${cards.join('')}</section>`;
 }
 
+/** My pick from /my-picks on a game card, with the four analysts behind it. */
+function modelHtml(gameId, res) {
+  const g = S.mine?.games?.find(x => x.id === gameId);
+  if (!g) return '';
+  const cls = res && res !== 'TIE' && res !== 'VOID' ? (g.pick === res ? 'ok' : 'bad') : '';
+  const rows = Object.entries(g.verdicts || {}).map(([a, v]) =>
+    `<li><b class="${res && res !== 'TIE' ? (v.pick === res ? 'ok' : 'bad') : ''}">${esc(v.pick)}</b> ${v.confidence}% <span class="muted">${esc(AGENT_NAMES[a] || a)}: ${esc(v.why)}</span></li>`).join('');
+  return `<details class="model"><summary><b class="${cls}">My pick: ${esc(g.pick)}</b> ${g.confidence}% <span class="muted">· ${g.agree} of ${g.of} analysts agree</span></summary><ul>${rows}</ul></details>`;
+}
+
 // ---------- Picks ----------
+/** Row for my /my-picks consensus in the Picks grid. */
+function modelRow(weekData) {
+  if (!S.mine?.games?.length) return null;
+  const ev = eventsById();
+  const byId = new Map(S.mine.games.map(g => [g.id, g]));
+  let correct = 0, possible = 0;
+  const cells = [...weekData.games].sort((a, b) => a.order - b.order).map(g => {
+    const m = byId.get(g.id);
+    if (!m) return { value: NONE, state: '' };
+    const res = gameResult(ev.get(g.id));
+    const state = !res ? 'open' : res === m.pick ? 'win' : 'loss';
+    if (state === 'win') correct++;
+    if (state === 'open') possible++;
+    return { value: m.pick, state };
+  });
+  return { label: 'My picks (analysts)', cells, correct, max: correct + possible, noWin: true, model: true };
+}
+
 function picksTable(weekData, rows, opts = {}) {
   const games = [...weekData.games].sort((a, b) => a.order - b.order);
   const head = games.map(g => `<th class="g ${g.id === weekData.tiebreakGameId ? 'tb' : ''}" title="${esc(g.awayName)} at ${esc(g.homeName)}">${esc(g.away)}<br>${esc(g.home)}</th>`).join('');
-  const body = rows.map(r => `<tr class="${r.isMe ? 'me' : ''}">
+  const body = rows.map(r => `<tr class="${r.isMe ? 'me' : ''}${r.model ? ' model' : ''}">
       <th class="pname">${r.pid && opts.scores ? plink(r.pid) : esc(r.label)}</th>
-      ${opts.scores ? `<td class="num">${r.correct}</td><td class="num muted">${r.max}</td><td class="num">${winLabel(r.win, r.max, opts.best ?? 0)}</td>` : ''}
+      ${opts.scores ? `<td class="num">${r.correct}</td><td class="num muted">${r.max}</td><td class="num">${r.noWin ? '' : winLabel(r.win, r.max, opts.best ?? 0)}</td>` : ''}
       ${r.cells.map(c => `<td class="pk ${c.state || ''}">${c.value === HIDDEN ? '·' : c.value === NONE ? '—' : esc(c.value)}</td>`).join('')}
     </tr>`).join('');
   return `<div class="tablewrap"><table class="grid">
@@ -281,7 +314,7 @@ function renderPicks() {
   const last = S.weekData.log?.at(-1);
   return `<p class="muted small">${scored.length} players · last pasted ${last ? fmtTime(last.at) : '?'} ·
       <span class="pk win">right</span> <span class="pk loss">wrong</span> <span class="pk open">pending</span> · = hidden — = no pick</p>
-    ${picksTable(S.weekData, scored, { scores: true, best: Math.max(0, ...scored.map(s => s.correct)) })}`;
+    ${picksTable(S.weekData, [modelRow(S.weekData), ...scored].filter(Boolean), { scores: true, best: Math.max(0, ...scored.map(s => s.correct)) })}`;
 }
 
 // ---------- Win % over time ----------
@@ -386,20 +419,39 @@ const fmtWins = w => (Number.isInteger(w) ? String(w) : w.toFixed(1));
 
 async function loadSeason() {
   const saved = S.index?.weeks?.[S.season] || [];
-  const weeks = [...new Set([...saved, ...(S.weekData && !S.weekData.demo ? [S.week] : [])])];
+  const mineWeeks = S.index?.mypicks?.[S.season] || [];
+  const weeks = [...new Set([...saved, ...mineWeeks, ...(S.weekData && !S.weekData.demo ? [S.week] : [])])];
   const list = await Promise.all(weeks.map(async w => {
-    if (w === S.week && S.weekData && S.board) return { week: w, data: S.weekData, events: eventsById() };
+    if (w === S.week && S.board) return { week: w, data: S.weekData, mine: S.mine, events: eventsById() };
     let c = S.pastWeeks.get(w);
     if (!c) {
-      const data = await loadJSON(`data/${S.season}/week-${w}.json`, null);
-      if (!data) return null;
+      const [data, mine] = await Promise.all([
+        loadJSON(`data/${S.season}/week-${w}.json`, null),
+        loadJSON(`data/${S.season}/mypicks/week-${w}.json`, null),
+      ]);
+      if (!data && !mine) return null;
       const board = await fetchScoreboard(S.season, w);
-      c = { data, board };
+      c = { data, mine, board };
       if (board.events.every(e => e.state === 'post')) S.pastWeeks.set(w, c);   // finished weeks never change
     }
-    return { week: w, data: c.data, events: new Map(c.board.events.map(e => [e.id, e])) };
+    return { week: w, data: c.data, mine: c.mine, events: new Map(c.board.events.map(e => [e.id, e])) };
   }));
-  return seasonStandings(list.filter(Boolean), now());
+  const ok = list.filter(Boolean);
+  const st = seasonStandings(ok.filter(x => x.data), now());
+  const me = meId();
+  st.analysts = analystRecord(ok.filter(x => x.mine).map(x => ({ mine: x.mine, events: x.events, myPoolPicks: x.data?.picks?.[me] })));
+  return st;
+}
+
+function analystsHtml(rec) {
+  const order = ['consensus', 'scheme', 'situational', 'injury', 'market', 'you'];
+  const rows = order.filter(k => rec[k]);
+  if (!rows.length) return '';
+  const label = k => (k === 'you' ? 'You (your pool picks, same games)' : AGENT_NAMES[k] || k);
+  return `<h3>My analysts</h3>
+    <div class="tablewrap"><table><thead><tr><th>Source</th><th class="num">Right</th><th class="num">Graded</th><th class="num">Hit rate</th></tr></thead>
+    <tbody>${rows.map(k => { const r = rec[k]; return `<tr class="${k === 'consensus' ? 'me' : ''}"><th>${esc(label(k))}</th><td class="num">${r.right}</td><td class="num">${r.graded}</td><td class="num">${r.graded ? Math.round((100 * r.right) / r.graded) + '%' : '–'}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="muted small">Every game /my-picks has picked this season, graded once final. Ties don't count.</p>`;
 }
 
 async function renderSeason(v) {
@@ -417,7 +469,7 @@ async function renderSeason(v) {
 }
 
 function seasonHtml(st) {
-  if (!st.rows.length) return '<p class="empty">No weeks saved yet. Use <b>Import</b>.</p>';
+  if (!st.rows.length) return `<p class="empty">No weeks saved yet. Use <b>Import</b>.</p>${analystsHtml(st.analysts || {})}`;
   const me = meId();
   const hasMiss = st.rows.some(r => r.avgMiss != null);
   const { key, dir } = S.seasonSort;
@@ -442,6 +494,7 @@ function seasonHtml(st) {
       </tr>`).join('')}</tbody>
     </table></div>
     <p class="muted small">Tap a column to sort. Green = won that week; grey italics = week not finished.</p>
+    ${analystsHtml(st.analysts || {})}
   </section>`;
 }
 
@@ -644,7 +697,7 @@ async function saveImport() {
   const files = [
     { path: `data/${S.season}/week-${P.week}.json`, data: week },
     { path: 'data/players.json', data: { players } },
-    { path: 'data/index.json', data: { weeks } },
+    { path: 'data/index.json', data: { ...S.index, weeks } },   // keep other keys (mypicks)
   ];
   const revealed = Object.values(week.picks).reduce((n, p) => n + Object.values(p).filter(isTeam).length, 0);
   let res;
@@ -655,7 +708,7 @@ async function saveImport() {
     $('#saveMsg').innerHTML = `<p class="err">Not saved: ${esc(e.message)}. Nothing was lost; fix it and click Save again${e.status === 401 || e.status === 403 || e.status === 404 ? ' (check the GitHub token on the Import tab)' : ''}.</p>`;
     return;
   }
-  S.roster = S.savedRoster = players; S.index = { weeks };
+  S.roster = S.savedRoster = players; S.index = { ...S.index, weeks };
   S.pastWeeks.delete(P.week);
   S.pending = null;
   const summary = `week ${P.week}: ${week.games.length} games, ${Object.keys(week.picks).length} players`;
