@@ -54,7 +54,7 @@ async function init() {
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { S.tab = b.dataset.tab; render(); }));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !S.replay) refresh(); });
   // Any player name on the page opens their card.
-  document.addEventListener('click', e => { const b = e.target.closest('.plink'); if (b) openCard(b.dataset.pid); });
+  document.addEventListener('click', e => { const b = e.target.closest('.plink, .board li[data-pid]'); if (b) openCard(b.dataset.pid); });
   await loadWeek(S.replay ? rw : S.currentWeek);
 }
 
@@ -137,7 +137,9 @@ async function refresh() {
   try {
     S.board = await fetchScoreboard(S.season, S.week);
     S.feedError = null;
-    setStatus(`Scores ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}`);
+    const live = S.board.events.some(e => e.state === 'in');
+    document.body.classList.toggle('is-live', live);
+    setStatus(`${live ? 'Live · ' : ''}${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
   } catch (e) {
     S.feedError = e.message;
     setStatus(`Score feed error: ${e.message}`);
@@ -195,18 +197,25 @@ function renderOddsCard() {
   const hidden = Object.values(S.weekData.picks).reduce((n, p) => n + Object.values(p).filter(v => v === HIDDEN).length, 0);
   const games = new Map(S.weekData.games.map(g => [g.id, g]));
   const roots = o.swing.filter(s => s.ifTeam != null && s.ifOther != null && s.ifTeam - s.ifOther >= 0.005).slice(0, 6);
+  const out = me && o.players[me] && mine.max < best;
   const meLine = me && o.players[me]
-    ? `<div class="big"><b>${winLabel(o.players[me].win, mine.max, best)}</b> <span class="muted">${mine.max < best ? `can't catch the leader in week ${S.week}` : `your chance to win week ${S.week}`}</span></div>
-       <div class="muted small">${mine.correct} right so far · max ${mine.max} · projected ${o.players[me].expCorrect.toFixed(1)}</div>`
-    : `<div class="muted">You (${esc(S.config.me)}) are not in this week's picks.</div>`;
+    ? `<div class="eyebrow">Week ${S.week} · your odds</div>
+       <div class="big ${out ? 'out' : ''}"><b>${winLabel(o.players[me].win, mine.max, best)}</b> <span>${out ? "can't catch the leader this week" : 'chance to win the week'}</span></div>
+       <div class="meter"><i style="width:${(100 * o.players[me].win).toFixed(1)}%"></i></div>
+       <div class="statrow"><span class="chip">${mine.correct} right</span><span class="chip">max ${mine.max}</span><span class="chip">projected ${o.players[me].expCorrect.toFixed(1)}</span></div>`
+    : `<div class="eyebrow">Week ${S.week}</div><div class="muted">You (${esc(S.config.me)}) are not in this week's picks.</div>`;
+  const topMax = Math.max(0.01, ...top.map(([, x]) => x.win));
+  const logoOf = (gid, abbr) => { const e = eventsById().get(gid); const t = e && [e.away, e.home].find(x => x.abbr === abbr); return t?.logo ? `<img src="${esc(t.logo)}" alt="">` : ''; };
   return `<section class="odds">
     <div>${meLine}
-      <div class="small topodds">${top.map(([pid, x]) => `<span class="${pid === me ? 'me' : ''}">${plink(pid)} ${pct(x.win)}</span>`).join(' · ')}</div>
-      ${hidden ? `<div class="muted small">${hidden} picks still hidden: odds assume they split like the rest of the pool. Re-paste after the lock for exact odds.</div>` : ''}
+      ${roots.length ? `<h3>Root for</h3><ul class="roots">${roots.map(s => {
+        return `<li title="${esc(games.get(s.gameId)?.awayName)} at ${esc(games.get(s.gameId)?.homeName)}"><span class="teamchip">${logoOf(s.gameId, s.team)}${esc(s.team)}</span> <span class="muted small">over ${esc(s.other)}</span> <span class="num"><span class="from">${pct(s.ifOther)}</span> → <span class="to">${pct(s.ifTeam)}</span></span></li>`;
+      }).join('')}</ul>` : ''}
+      ${hidden ? `<div class="note2">${hidden} picks still hidden: odds assume they split like the rest of the pool. Re-paste after the lock for exact odds.</div>` : ''}
     </div>
-    ${roots.length ? `<div><div class="small muted">Root for</div><ul class="roots">${roots.map(s => {
-      return `<li title="${esc(games.get(s.gameId)?.awayName)} at ${esc(games.get(s.gameId)?.homeName)}"><b>${esc(s.team)}</b> <span class="muted">over ${esc(s.other)}</span> <span class="num">${pct(s.ifOther)} → ${pct(s.ifTeam)}</span></li>`;
-    }).join('')}</ul></div>` : ''}
+    <div><div class="eyebrow">Most likely to win week ${S.week}</div>
+      <ul class="rank-list">${top.map(([pid, x]) => `<li class="${pid === me ? 'me' : ''}">${plink(pid)}<span class="num">${pct(x.win)}</span><span class="bar"><i style="width:${(100 * x.win / topMax).toFixed(1)}%"></i></span></li>`).join('')}</ul>
+    </div>
   </section>`;
 }
 
@@ -227,41 +236,48 @@ function renderLive() {
     const c = S.weekData ? poolCounts(e.id) : null;
     const myPick = me && S.weekData?.picks?.[me]?.[e.id];
     const lineObj = S.weekData?.lines?.[e.id] || e.line;
-    let line = lineObj ? `${esc(lineObj.details || 'EVEN')}${lineObj.overUnder != null ? ` · O/U ${lineObj.overUnder}` : ''}` : '';
+    const line = lineObj ? `${esc(lineObj.details || 'EVEN')}${lineObj.overUnder != null ? ` · O/U ${lineObj.overUnder}` : ''}` : '';
+    // Win-probability bar: favorite in the accent color, underdog in grey.
+    let wpbar = '';
     if (!res) {
       const pHome = o?.games[e.id]?.pHome ?? winProbHome(e, lineObj);
-      const fav = pHome >= 0.5 ? [e.home.abbr, pHome] : [e.away.abbr, 1 - pHome];
-      line = `<span class="wp">Win: ${esc(fav[0])} ${pct(fav[1])}</span>${line ? ' · ' + line : ''}`;
+      const homeFav = pHome >= 0.5;
+      wpbar = `<div class="wpbar" title="Chance to win">
+        <div class="lbl"><span class="${homeFav ? '' : 'fav'}">${esc(e.away.abbr)} ${pct(1 - pHome)}</span><span class="${homeFav ? 'fav' : ''}">${pct(pHome)} ${esc(e.home.abbr)}</span></div>
+        <div class="track"><i style="width:${(100 * (1 - pHome)).toFixed(1)}%;background:${homeFav ? 'var(--line-2)' : 'var(--accent)'}"></i><i style="flex:1;background:${homeFav ? 'var(--accent)' : 'var(--line-2)'}"></i></div>
+      </div>`;
     }
     const row = t => `
       <div class="team ${res && res === t.abbr ? 'won' : ''} ${res && res !== t.abbr && res !== 'TIE' ? 'lost' : ''}">
-        ${t.logo ? `<img src="${esc(t.logo)}" alt="" width="22" height="22" loading="lazy">` : ''}
-        <span class="abbr">${esc(t.abbr)}</span>
-        ${e.possession === t.abbr ? '<span class="ball" title="Possession">●</span>' : ''}
-        <span class="rec muted">${esc(t.record)}</span>
+        ${t.logo ? `<img src="${esc(t.logo)}" alt="" width="30" height="30" loading="lazy">` : '<span></span>'}
+        <div class="nm"><span class="abbr">${esc(t.abbr)}</span><span class="rec">${esc(t.record)}</span>${e.possession === t.abbr ? '<span class="ball" title="Possession">●</span>' : ''}</div>
         <span class="score">${e.state === 'pre' ? '' : esc(t.score)}</span>
       </div>`;
-    const status = e.state === 'pre' ? fmtTime(e.date) : esc(e.detail);
+    const status = e.state === 'pre' ? fmtTime(e.date) : e.state === 'post' ? esc(e.detail || 'Final') : esc(e.detail);
     let pool = '';
     if (c) {
       const parts = [`${e.away.abbr} ${c[e.away.abbr] || 0}`, `${e.home.abbr} ${c[e.home.abbr] || 0}`];
       if (c.HIDDEN) parts.push(`${c.HIDDEN} hidden`);
       if (c.NONE) parts.push(`${c.NONE} no pick`);
-      const mine = myPick ? `<b class="${res ? (myPick === res ? 'ok' : 'bad') : ''}">You: ${esc(isTeam(myPick) ? myPick : myPick === HIDDEN ? 'hidden' : 'no pick')}</b>` : '';
-      pool = `<div class="pool">${mine} <span class="muted">Pool: ${parts.join(' · ')}</span></div>`;
+      const mine = myPick ? `<span class="chip ${res ? (myPick === res ? 'ok' : 'bad') : 'me'}">You: ${esc(isTeam(myPick) ? myPick : myPick === HIDDEN ? 'hidden' : 'no pick')}${res && isTeam(myPick) ? (myPick === res ? ' ✓' : ' ✗') : ''}</span>` : '';
+      pool = `<div class="pool">${mine}<span class="split">Pool ${parts.join(' · ')}</span></div>`;
     }
     return `<article class="game ${e.state}">
-      <div class="gtop"><span class="gstatus ${e.state === 'in' ? 'live' : ''}">${status}</span>${e.id === tb ? '<span class="tag">Tiebreaker</span>' : ''}<span class="muted">${esc(e.broadcast)}</span></div>
+      <div class="gtop"><span class="gstatus ${e.state === 'in' ? 'live' : ''} ${e.state === 'post' ? 'final' : ''}">${status}</span>${e.id === tb ? '<span class="tag tb">Tiebreaker</span>' : ''}<span class="net">${esc(e.broadcast)}</span></div>
       ${row(e.away)}${row(e.home)}
       ${e.state === 'in' && e.downDistance ? `<div class="sit">${esc(e.downDistance)}${e.redZone ? ' · <b>red zone</b>' : ''}</div>` : ''}
-      <div class="line muted">${line}</div>
+      ${wpbar}
+      ${line ? `<div class="line">${line}</div>` : ''}
       ${pool}
       ${modelHtml(e.id, res)}
     </article>`;
   });
   const note = S.weekData ? '' : `<p class="note">No picks saved for week ${S.week}. Use <b>Import</b> to paste the grid.</p>`;
   const hist = S.weekData ? `<section class="histbox"><h3>Chance to win week ${S.week}</h3><div id="histChart">${S.hist && S.histKey.startsWith(`${S.week}|`) ? histChartHtml() : '<p class="muted small">Working out the week so far…</p>'}</div></section>` : '';
-  return `${note}${renderOddsCard()}${hist}<section class="games">${cards.join('')}</section>`;
+  const nLive = S.board.events.filter(e => e.state === 'in').length;
+  return `${note}${renderOddsCard()}${hist}
+    <div class="section-title"><h2>Games</h2><span class="muted small">${S.board.events.length} this week${nLive ? ` · ${nLive} live` : ''}</span></div>
+    <section class="games">${cards.join('')}</section>`;
 }
 
 /** My pick from /my-picks on a game card, with the four analysts behind it. */
@@ -271,7 +287,7 @@ function modelHtml(gameId, res) {
   const cls = res && res !== 'TIE' && res !== 'VOID' ? (g.pick === res ? 'ok' : 'bad') : '';
   const rows = Object.entries(g.verdicts || {}).map(([a, v]) =>
     `<li><b class="${res && res !== 'TIE' ? (v.pick === res ? 'ok' : 'bad') : ''}">${esc(v.pick)}</b> ${v.confidence}% <span class="muted">${esc(AGENT_NAMES[a] || a)}: ${esc(v.why)}</span></li>`).join('');
-  return `<details class="model"><summary><b class="${cls}">My pick: ${esc(g.pick)}</b> ${g.confidence}% <span class="muted">· ${g.agree} of ${g.of} analysts agree</span></summary><ul>${rows}</ul></details>`;
+  return `<details class="model"><summary><span class="chip ${cls || 'acc'}">My pick: ${esc(g.pick)} · ${g.confidence}%${cls === 'ok' ? ' ✓' : cls === 'bad' ? ' ✗' : ''}</span><span class="muted">${g.agree} of ${g.of} analysts agree</span></summary><ul>${rows}</ul></details>`;
 }
 
 // ---------- Picks ----------
@@ -313,9 +329,28 @@ function renderPicks() {
   const scored = scorePlayers(S.weekData, eventsById(), now()).map(s => ({ ...s, label: display(s.pid), isMe: s.pid === me, win: o?.players[s.pid]?.win ?? 0 }));
   scored.sort((a, b) => (b.isMe - a.isMe) || (b.win - a.win) || (b.correct - a.correct) || (b.max - a.max) || a.label.localeCompare(b.label));
   const last = S.weekData.log?.at(-1);
-  return `<p class="muted small">${scored.length} players · last pasted ${last ? fmtTime(last.at) : '?'} ·
-      <span class="pk win">right</span> <span class="pk loss">wrong</span> <span class="pk open">pending</span> · = hidden — = no pick</p>
-    ${picksTable(S.weekData, [modelRow(S.weekData), ...scored].filter(Boolean), { scores: true, best: Math.max(0, ...scored.map(s => s.correct)) })}`;
+  const best = Math.max(0, ...scored.map(s => s.correct));
+  return `<div class="section-title"><h2>Week ${S.week} picks</h2><span class="muted small">${scored.length} players · pasted ${last ? fmtTime(last.at) : '?'}</span></div>
+    <div class="only-desktop">
+      <div class="legendrow"><span class="pk win">right</span><span class="pk loss">wrong</span><span class="pk open">pending</span><span>· hidden</span><span>— no pick</span><span>Tap a name for their card</span></div>
+      ${picksTable(S.weekData, [modelRow(S.weekData), ...scored].filter(Boolean), { scores: true, best })}
+    </div>
+    <div class="only-phone">${leaderboardHtml(scored, best)}</div>`;
+}
+
+/** Phone view of the Picks tab: a ranked list; tapping a player opens their card with their picks. */
+function leaderboardHtml(scored, best) {
+  const rows = [...scored].sort((a, b) => (b.win - a.win) || (b.correct - a.correct) || (b.max - a.max) || a.label.localeCompare(b.label));
+  const me = rows.find(r => r.isMe);
+  const maxWin = Math.max(0.01, ...rows.map(r => r.win));
+  const row = (r, i) => `<li class="${r.isMe ? 'me' : ''}" data-pid="${esc(r.pid)}">
+      <span class="rk ${i < 3 ? `r${i + 1}` : ''}">${i + 1}</span>
+      <span class="who">${plink(r.pid)}<span class="muted small">${r.correct} right · max ${r.max}</span></span>
+      <span class="pctcell"><span class="mini"><i style="width:${(100 * r.win / maxWin).toFixed(0)}%"></i></span><b>${winLabel(r.win, r.max, best)}</b></span>
+    </li>`;
+  return `${me ? `<ul class="board"><li class="me pinned" data-pid="${esc(me.pid)}"><span class="rk">★</span><span class="who">${plink(me.pid)}<span class="muted small">${me.correct} right · max ${me.max}</span></span><span class="pctcell"><b>${winLabel(me.win, me.max, best)}</b></span></li></ul>` : ''}
+    <ul class="board">${rows.map(row).join('')}</ul>
+    <p class="muted small">Ranked by chance to win the week. Tap anyone to see their picks.</p>`;
 }
 
 // ---------- Win % over time ----------
@@ -412,7 +447,20 @@ function renderCard() {
   const so = S.seasonData?.odds?.players?.[pid];
   if (sr) body += `<h3>Season</h3><p>${sr.total} right · rank ${sr.rank} of ${S.seasonData.rows.length} · ${fmtWins(sr.wins)} weekly win${sr.wins === 1 ? '' : 's'}${sr.wonWeeks?.length ? ` (week${sr.wonWeeks.length === 1 ? '' : 's'} ${sr.wonWeeks.join(', ')})` : ''}${sr.avgMiss != null ? ` · average Monday miss ${sr.avgMiss.toFixed(1)}` : ''}</p>`;
   if (sr && so) body += `<p class="small">Season prize odds: 1st ${pct(so.p1)} · 2nd ${pct(so.p2)} · 3rd ${pct(so.p3)} · projected ${so.expTotal.toFixed(1)} right after week 18</p>`;
-  d.innerHTML = `<div class="head"><h2>${esc(display(pid))}${pid === me ? ' (you)' : ''}</h2><button id="cardClose">Close</button></div><div class="body">${body}</div>`;
+  // Their picks this week, game by game.
+  if (picks && S.weekData) {
+    const cells = scorePlayers(S.weekData, eventsById(), now()).find(s => s.pid === pid)?.cells || [];
+    const games = new Map(S.weekData.games.map(g => [g.id, g]));
+    body += `<h3>Picks this week</h3><div class="picklist">${cells.map(c => {
+      const g = games.get(c.gameId);
+      const v = c.value === HIDDEN ? 'hidden' : c.value === NONE ? 'no pick' : c.value;
+      return `<div class="pickrow"><span class="muted small">${esc(g?.away)} @ ${esc(g?.home)}</span><span class="pk ${c.state}">${esc(v)}</span></div>`;
+    }).join('')}</div>`;
+  }
+  // Avatar letters from "Last, First" -> "FL" (the roster's initials can be longer, to stay unique).
+  const [last = '', first = ''] = (S.roster.find(p => p.id === pid)?.name || display(pid)).replace(/["“”][^"“”]*["“”]/g, '').split(',').map(x => x.trim());
+  const initials = ((first[0] || '') + (last[0] || '')).toUpperCase() || '?';
+  d.innerHTML = `<div class="head"><span class="avatar">${esc(initials)}</span><h2>${esc(display(pid))}${pid === me ? ' (you)' : ''}</h2><button id="cardClose">Close</button></div><div class="body">${body}</div>`;
   $('#cardClose').onclick = () => d.close();
   attachChartHover(d);
 }
@@ -523,20 +571,28 @@ function seasonOddsCard(st) {
   const me = meId();
   const mine = o.players[me];
   const myRow = st.rows.find(r => r.pid === me);
-  const top = Object.entries(o.players).sort((a, b) => b[1].p1 - a[1].p1).slice(0, 5);
-  const top3 = Object.entries(o.players).sort((a, b) => b[1].top3 - a[1].top3).slice(0, 5);
   const p = x => (x > 0 && x < 0.005 ? '<1%' : pct(x));
+  // Podium: the most likely 1st, then the most likely 2nd among the rest, then 3rd.
+  const all = Object.entries(o.players);
+  const pick = (k, skip) => all.filter(([pid]) => !skip.includes(pid)).sort((a, b) => b[1][k] - a[1][k])[0];
+  const f = pick('p1', []), s2 = pick('p2', [f?.[0]]), t3 = pick('p3', [f?.[0], s2?.[0]]);
+  const shortName = pid => { const [l = '', f = ''] = display(pid).replace(/["“”][^"“”]*["“”]/g, '').split(',').map(x => x.trim()); return f ? `${l}, ${f[0]}.` : l; };
+  const spot = (cls, place, e, k) => `<div class="spot ${cls}">${e ? `<button class="plink who" data-pid="${esc(e[0])}" title="${esc(display(e[0]))}">${esc(shortName(e[0]))}</button><span class="p">${p(e[1][k])}</span>` : ''}<div class="step">${place}</div></div>`;
+  const top3 = all.sort((a, b) => b[1].top3 - a[1].top3).slice(0, 5);
+  const t3max = Math.max(0.01, ...top3.map(([, x]) => x.top3));
   return `<section class="odds">
-    <div>${mine ? `<div class="big"><b>${p(mine.top3)}</b> <span class="muted">your chance to finish top 3</span></div>
-        <div class="small">1st <b>${p(mine.p1)}</b> · 2nd <b>${p(mine.p2)}</b> · 3rd <b>${p(mine.p3)}</b></div>
-        <div class="muted small">${myRow ? `Rank ${myRow.rank} with ${myRow.total} right · ` : ''}projected ${mine.expTotal.toFixed(1)} at the end of week 18</div>`
-      : `<div class="muted">You (${esc(S.config.me)}) are not in the season standings.</div>`}
-      <div class="muted small">${o.weeksLeft} week${o.weeksLeft === 1 ? '' : 's'} left, simulated ${o.sims.toLocaleString()} times. Pool favorite wins ${Math.round(o.cal.q * 100)}% of games; players side with the pool ${Math.round(o.cal.fPool * 100)}% of the time.</div>
+    <div>${mine ? `<div class="eyebrow">Season prize · your odds</div>
+        <div class="big"><b>${p(mine.top3)}</b> <span>chance to finish top 3</span></div>
+        <div class="meter"><i style="width:${(100 * mine.top3).toFixed(1)}%"></i></div>
+        <div class="statrow"><span class="chip">1st ${p(mine.p1)}</span><span class="chip">2nd ${p(mine.p2)}</span><span class="chip">3rd ${p(mine.p3)}</span></div>
+        <div class="statrow">${myRow ? `<span class="chip me">Rank ${myRow.rank} · ${myRow.total} right</span>` : ''}<span class="chip">projected ${mine.expTotal.toFixed(1)}</span></div>`
+      : `<div class="eyebrow">Season prize</div><div class="muted">You (${esc(S.config.me)}) are not in the season standings.</div>`}
+      <div class="note2">${o.weeksLeft} week${o.weeksLeft === 1 ? '' : 's'} left, simulated ${o.sims.toLocaleString()} times. The pool's favorite wins ${Math.round(o.cal.q * 100)}% of games; players side with the pool ${Math.round(o.cal.fPool * 100)}% of the time. Each spot shows the likeliest player for it.</div>
     </div>
-    <div><div class="small muted">Most likely champion</div>
-      <ul class="roots">${top.map(([pid, x]) => `<li>${plink(pid)}<span class="num">${p(x.p1)}</span></li>`).join('')}</ul>
-      <div class="small muted" style="margin-top:6px">Most likely top 3</div>
-      <ul class="roots">${top3.map(([pid, x]) => `<li>${plink(pid)}<span class="num">${p(x.top3)}</span></li>`).join('')}</ul>
+    <div><div class="eyebrow">Most likely podium</div>
+      <div class="podium">${spot('s2', '2ND', s2, 'p2')}${spot('s1', '1ST', f, 'p1')}${spot('s3', '3RD', t3, 'p3')}</div>
+      <h3>Most likely top 3</h3>
+      <ul class="rank-list">${top3.map(([pid, x]) => `<li class="${pid === me ? 'me' : ''}">${plink(pid)}<span class="num">${p(x.top3)}</span><span class="bar"><i style="width:${(100 * x.top3 / t3max).toFixed(1)}%"></i></span></li>`).join('')}</ul>
     </div>
   </section>`;
 }
@@ -563,7 +619,13 @@ function seasonHtml(st) {
   const pw = st.pastWins || [];
   if (B) notes.push(`Avg miss (the season tiebreaker) is the pool's number for weeks 1–${B - 1}. ${pw.length ? `Weeks won: weeks ${pw[0]}–${pw.at(-1)} from the pool's results pages, later weeks from the grids saved here.` : `Weekly wins count from week ${B} on.`}`);
   const od = st.odds?.players;
-  const op = (pid, k) => { const x = od?.[pid]?.[k]; return x == null ? '' : x === 0 ? '<span class="muted">–</span>' : x < 0.005 ? '<1%' : pct(x); };
+  const p1max = Math.max(0.01, ...Object.values(od || {}).map(x => x.p1));
+  const op = (pid, k) => {
+    const x = od?.[pid]?.[k];
+    if (x == null) return '';
+    const txt = x === 0 ? '<span class="muted">–</span>' : x < 0.005 ? '<1%' : pct(x);
+    return k === 'p1' ? `<span class="pctcell"><span class="mini"><i style="width:${(100 * x / p1max).toFixed(0)}%"></i></span>${txt}</span>` : txt;
+  };
   return `<section class="season">
     ${seasonOddsCard(st)}
     ${notes.filter(Boolean).map(n => `<p class="muted small">${esc(n)}</p>`).join('')}
@@ -571,7 +633,7 @@ function seasonHtml(st) {
       <thead><tr>${th('rank', '#')}${th('name', 'Player', 'pname')}${th('total', 'Right')}${od ? th('p1', '1st', 'num', 'Chance to win the season prize') + th('p2', '2nd') + th('p3', '3rd') : ''}${hasMiss ? th('miss', 'Avg miss', 'num', 'Average distance from the Monday-night total (season tiebreaker)') : ''}${th('wins', 'Weeks won')}
         ${B ? th('before', `Wk 1–${B - 1}`, 'num', "From the pool's standings") : ''}${st.weeks.map(w => th(`w${w}`, `W${w}`)).join('')}</tr></thead>
       <tbody>${rows.map(r => `<tr class="${r.pid === me ? 'me' : ''}">
-        <td class="num">${r.rank}</td><th class="pname">${plink(r.pid)}</th>
+        <td class="num"><span class="rk ${r.rank <= 3 ? `r${r.rank}` : ''}">${r.rank}</span></td><th class="pname">${plink(r.pid)}</th>
         <td class="num"><b>${r.total}</b></td>
         ${od ? `<td class="num">${op(r.pid, 'p1')}</td><td class="num">${op(r.pid, 'p2')}</td><td class="num">${op(r.pid, 'p3')}</td>` : ''}
         ${hasMiss ? `<td class="num">${r.avgMiss != null ? r.avgMiss.toFixed(2) : ''}</td>` : ''}
@@ -644,6 +706,7 @@ async function readStandings(text) {
 function renderImport(v) {
   if (S.pending) return renderConfirm(v);
   v.innerHTML = `
+    <div class="section-title"><h2>Import picks</h2><span class="muted small">Week ${S.week}</span></div>
     <section class="import">
       <p>On footballfrenzyonline.com, select the whole picks grid (from <b>Player Name</b> to the last row), copy, and paste here.</p>
       <textarea id="paste" rows="10" placeholder="Paste the picks grid here"></textarea>

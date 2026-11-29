@@ -46,6 +46,7 @@ export function normEvent(e) {
     const t = (c.competitors || []).find(x => x.homeAway === side) || {};
     return {
       id: t.team?.id, abbr: t.team?.abbreviation, name: t.team?.name, displayName: t.team?.displayName,
+      color: t.team?.color ? `#${t.team.color}` : null, altColor: t.team?.alternateColor ? `#${t.team.alternateColor}` : null,
       logo: t.team?.logo, score: t.score == null || t.score === '' ? null : Number(t.score),
       record: t.records?.[0]?.summary || '', winner: !!t.winner,
       quarters: (t.linescores || []).map(l => Number(l.value) || 0),   // points per period (OT = 5th)
