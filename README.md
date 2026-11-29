@@ -141,6 +141,13 @@ tests/          browser test page + real fixtures
   **Past weekly winners** for weeks not saved here are in `data/<season>/winners.json`, read from the
   pool's results pages (`thisweeksresults.aspx?week=N`, signed in). Weeks 1–11 of 2026 were read on
   Nov 29: in every tied week the pool's winner was the closest Monday guess, matching the rule above.
+- **Season prize odds (Season tab):** each player's chance to finish 1st, 2nd and 3rd, plus a card with
+  your chances, the most likely champions and the most likely top 3. 5,000 simulated finishes of the
+  season: this week's remaining games come from the live weekly simulation; later weeks use a "pool
+  favorite" that wins `q` of games (measured from saved weeks, about 65%) and each player's rate of siding
+  with the pool (measured from their saved picks, leaning on the pool-wide rate until about 4 weeks of
+  picks are saved). Skipped weeks score 0 at each player's own skip rate (from Weeks Entered). Ties on
+  total go to the lower average Monday miss. Code: `js/seasonodds.js`.
 - **Player card:** tap any name. Right so far, max possible, chance to win the week, projected total,
   whether they're out, the games they need (their chance if that game goes wrong → right, with
   "must win" when losing it ends their week), their line on the chart next to yours, and their season line.

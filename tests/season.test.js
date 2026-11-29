@@ -111,3 +111,37 @@ test('past weekly winners (from the pool) add to weeks won; saved weeks are neve
   eq(st.rows.map(r => [r.pid, r.wins, r.wonWeeks]), [['a', 1.5, [2, 3]], ['b', 1.5, [1, 2]]]);
   eq(st.pastWins, [1, 2]);
 });
+
+// ---------- season prize odds ----------
+import { seasonOdds, calibrate } from '../js/seasonodds.js';
+const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${a} not within ${tol} of ${b}`);
+const srow = (pid, total, avgMiss = 10, missN = 11) => ({ pid, total, avgMiss, missN, byWeek: {} });
+test('season odds: each place adds up to 100% across players', () => {
+  const rows = [srow('a', 110), srow('b', 109), srow('c', 108), srow('d', 105), srow('e', 100)];
+  const o = seasonOdds({ rows, futureWeeks: [16, 16, 16], sims: 3000 });
+  for (const k of ['p1', 'p2', 'p3']) near(Object.values(o.players).reduce((s, x) => s + x[k], 0), 1, 1e-9, k);
+  ok(o.players.a.p1 > o.players.e.p1, 'leader more likely to win than last place');
+});
+test('season odds: no weeks left = the standings as they are (clinched 100%)', () => {
+  const o = seasonOdds({ rows: [srow('a', 110), srow('b', 112), srow('c', 111), srow('d', 90)], futureWeeks: [], sims: 200 });
+  eq([o.players.b.p1, o.players.c.p2, o.players.a.p3, o.players.d.top3], [1, 1, 1, 0]);
+});
+test('season odds: too far behind to catch 3rd = 0%', () => {
+  const o = seasonOdds({ rows: [srow('a', 120), srow('b', 119), srow('c', 118), srow('z', 90)], futureWeeks: [16], sims: 2000 });
+  eq(o.players.z.top3, 0);                                   // 90 + 16 can't reach 118
+});
+test('season odds: tie on total goes to the lower average Monday miss', () => {
+  const o = seasonOdds({ rows: [srow('a', 110, 14), srow('b', 110, 9)], futureWeeks: [], sims: 100 });
+  eq([o.players.b.p1, o.players.a.p2], [1, 1]);
+});
+test('season odds: a player who skips weeks is less likely to finish first', () => {
+  const rows = [srow('a', 110), srow('b', 110)];
+  const o = seasonOdds({ rows, futureWeeks: [16, 16, 16, 16], enter: { b: 0.5 }, sims: 3000 });
+  ok(o.players.a.p1 > 0.8, `steady player ${o.players.a.p1}`);
+});
+test('calibrate: majority right rate and agreement come from saved weeks', () => {
+  const wk = { games, picks: { a: { g0: 'HHH', g1: 'HHH' }, b: { g0: 'HHH', g1: 'HHH' }, c: { g0: 'AAA', g1: 'HHH' } } };
+  const cal = calibrate([{ data: wk, events: evs(fin('g0', 3, 10), fin('g1', 20, 24)) }]);
+  eq(cal.games, 2);
+  ok(cal.q > 0.66 && cal.f.a > cal.f.c, `q ${cal.q}, f.a ${cal.f.a}, f.c ${cal.f.c}`);
+});

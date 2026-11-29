@@ -73,7 +73,7 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
  *   sims: number
  * }}
  */
-export function weekOdds(weekData, eventsById, { now = Date.now(), sims = 10000, seed = 7, focus = null } = {}) {
+export function weekOdds(weekData, eventsById, { now = Date.now(), sims = 10000, seed = 7, focus = null, onSim = null } = {}) {
   const games = [...weekData.games].sort((a, b) => a.order - b.order);
   const pids = Object.keys(weekData.picks);
   const P = pids.length, G = games.length;
@@ -146,6 +146,7 @@ export function weekOdds(weekData, eventsById, { now = Date.now(), sims = 10000,
       score[i] = c; exp[i] += c;
       if (c > best) best = c;
     }
+    if (onSim) onSim(score, pids);   // each sim's final correct counts (season odds build on these)
     let tied = [];
     for (let i = 0; i < P; i++) if (score[i] === best) tied.push(i);
     if (tied.length > 1 && hasTb) {

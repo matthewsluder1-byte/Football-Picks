@@ -109,7 +109,7 @@ export function seasonStandings(weeks, nowMs = Date.now(), snap = null, pastWinn
     pastWins.push(week);
     for (const pid of pids) { const r = row(pid); r.wins += 1 / pids.length; (r.wonWeeks ||= []).push(week); }
   }
-  const out = [...rows.values()].map(({ missSum, missN, order, ...r }) => ({ ...r, order: order ?? Infinity, avgMiss: missN ? missSum / missN : null }));
+  const out = [...rows.values()].map(({ missSum, order, ...r }) => ({ ...r, order: order ?? Infinity, avgMiss: r.missN ? missSum / r.missN : null }));
   out.sort((a, b) => b.total - a.total || (a.avgMiss ?? Infinity) - (b.avgMiss ?? Infinity) || (a.order - b.order) || a.pid.localeCompare(b.pid));
   out.forEach(r => { delete r.order; r.wonWeeks?.sort((a, b) => a - b); });
   // Rank with ties: same total and same average miss share a rank.

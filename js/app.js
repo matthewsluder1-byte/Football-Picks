@@ -11,6 +11,7 @@ import { seasonStandings, weekSummary, parseStandings } from './season.js';
 import { winHistory } from './history.js';
 import { lineChart, attachChartHover } from './chart.js';
 import { analystRecord, AGENT_NAMES } from './mypicks.js';
+import { seasonOdds, calibrate } from './seasonodds.js';
 
 const S = {
   config: null, roster: [], index: null,
@@ -22,7 +23,7 @@ const S = {
   hist: null, histKey: '', histCache: new Map(), histRun: 0,   // win-% over time
   pastWeeks: new Map(),                                       // week -> { data, board } for Season
   seasonSort: { key: 'rank', dir: 1 }, seasonRun: 0,
-  cardPid: null, mine: null, extraNames: {},                                 // my picks for this week (Phase 4)
+  cardPid: null, mine: null, extraNames: {}, gameCounts: {}, seasonOddsCache: null,                                 // my picks for this week (Phase 4)
 };
 const plink = pid => `<button class="plink" data-pid="${esc(pid)}">${esc(display(pid))}</button>`;
 const now = () => (S.replay?.at ?? Date.now());
@@ -408,7 +409,9 @@ function renderCard() {
     body = `<p class="muted">No picks for week ${S.week}.</p>`;
   }
   const sr = S.seasonData?.rows.find(r => r.pid === pid);
+  const so = S.seasonData?.odds?.players?.[pid];
   if (sr) body += `<h3>Season</h3><p>${sr.total} right · rank ${sr.rank} of ${S.seasonData.rows.length} · ${fmtWins(sr.wins)} weekly win${sr.wins === 1 ? '' : 's'}${sr.wonWeeks?.length ? ` (week${sr.wonWeeks.length === 1 ? '' : 's'} ${sr.wonWeeks.join(', ')})` : ''}${sr.avgMiss != null ? ` · average Monday miss ${sr.avgMiss.toFixed(1)}` : ''}</p>`;
+  if (sr && so) body += `<p class="small">Season prize odds: 1st ${pct(so.p1)} · 2nd ${pct(so.p2)} · 3rd ${pct(so.p3)} · projected ${so.expTotal.toFixed(1)} right after week 18</p>`;
   d.innerHTML = `<div class="head"><h2>${esc(display(pid))}${pid === me ? ' (you)' : ''}</h2><button id="cardClose">Close</button></div><div class="body">${body}</div>`;
   $('#cardClose').onclick = () => d.close();
   attachChartHover(d);
@@ -442,6 +445,7 @@ async function loadSeason() {
   const pastWinners = Object.entries(winnersRaw?.weeks || {}).map(([w, x]) => ({ week: +w, pids: x.winners.map(p => pidForKey(p.key, p.name)) }));
   const st = seasonStandings(ok.filter(x => x.data), now(), snap, pastWinners);
   st.snap = snapRaw;
+  st.inputs = ok;
   const me = meId();
   st.analysts = analystRecord(ok.filter(x => x.mine).map(x => ({ mine: x.mine, events: x.events, myPoolPicks: x.data?.picks?.[me] })));
   return st;
@@ -476,8 +480,65 @@ async function renderSeason(v) {
     return;
   }
   if (run !== S.seasonRun) return;
+  st.odds = S.seasonData?.odds;   // keep showing the last odds while new ones are worked out
   S.seasonData = st;
   if (S.tab === 'season') { v.innerHTML = seasonHtml(st); wireSeason(v); }
+  const odds = await seasonPrizeOdds(st).catch(e => ({ error: e.message }));
+  if (run !== S.seasonRun) return;
+  st.odds = odds;
+  if (S.tab === 'season') { v.innerHTML = seasonHtml(st); wireSeason(v); }
+}
+
+// ---------- Season prize odds ----------
+/** 1st/2nd/3rd chances for the season prize. Cached for a minute: it's a few seconds of work on a phone. */
+async function seasonPrizeOdds(st) {
+  const W = S.currentWeek;
+  const cur = st.inputs.find(x => x.week === W && x.data);
+  const live = cur && !cur.data.games.every(g => gameResult(cur.events.get(g.id)));
+  const start = cur ? W + 1 : W;                       // a week not saved here is simulated whole
+  const futureWeeks = [];
+  await Promise.all(Array.from({ length: Math.max(0, 19 - start) }, (_, i) => start + i).map(async w => {
+    if (S.gameCounts[w] == null) {
+      try { S.gameCounts[w] = (await fetchScoreboard(S.season, w)).events.length || 16; } catch { S.gameCounts[w] = 16; }
+    }
+  }));
+  for (let w = start; w <= 18; w++) futureWeeks.push(S.gameCounts[w]);
+  const key = `${S.season}|${W}|${Math.floor(now() / 60e3)}|${cur?.data.updatedAt}|${st.snap?.pastedAt}|${st.rows.length}`;
+  if (S.seasonOddsCache?.key === key) return S.seasonOddsCache.odds;
+  // How often each player enters a week, from the pool's "Weeks Entered".
+  const enter = {};
+  for (const r of st.snap?.rows || []) enter[pidForKey(r.key, r.name)] = r.weeksEntered / Math.max(1, st.snap.week);
+  const cal = calibrate(st.inputs.filter(x => x.data).map(x => ({ data: x.data, events: x.events })));
+  await new Promise(r => setTimeout(r, 30));          // let the table paint first
+  const odds = seasonOdds({ rows: st.rows, current: live ? { week: W, data: cur.data, events: cur.events } : null, futureWeeks, enter, cal, now: now() });
+  odds.cal = cal;
+  S.seasonOddsCache = { key, odds };
+  return odds;
+}
+
+function seasonOddsCard(st) {
+  const o = st.odds;
+  if (!o) return `<section class="odds"><div class="muted">Working out season prize odds…</div></section>`;
+  if (o.error) return `<p class="err small">Season odds failed: ${esc(o.error)}</p>`;
+  const me = meId();
+  const mine = o.players[me];
+  const myRow = st.rows.find(r => r.pid === me);
+  const top = Object.entries(o.players).sort((a, b) => b[1].p1 - a[1].p1).slice(0, 5);
+  const top3 = Object.entries(o.players).sort((a, b) => b[1].top3 - a[1].top3).slice(0, 5);
+  const p = x => (x > 0 && x < 0.005 ? '<1%' : pct(x));
+  return `<section class="odds">
+    <div>${mine ? `<div class="big"><b>${p(mine.top3)}</b> <span class="muted">your chance to finish top 3</span></div>
+        <div class="small">1st <b>${p(mine.p1)}</b> · 2nd <b>${p(mine.p2)}</b> · 3rd <b>${p(mine.p3)}</b></div>
+        <div class="muted small">${myRow ? `Rank ${myRow.rank} with ${myRow.total} right · ` : ''}projected ${mine.expTotal.toFixed(1)} at the end of week 18</div>`
+      : `<div class="muted">You (${esc(S.config.me)}) are not in the season standings.</div>`}
+      <div class="muted small">${o.weeksLeft} week${o.weeksLeft === 1 ? '' : 's'} left, simulated ${o.sims.toLocaleString()} times. Pool favorite wins ${Math.round(o.cal.q * 100)}% of games; players side with the pool ${Math.round(o.cal.fPool * 100)}% of the time.</div>
+    </div>
+    <div><div class="small muted">Most likely champion</div>
+      <ul class="roots">${top.map(([pid, x]) => `<li>${plink(pid)}<span class="num">${p(x.p1)}</span></li>`).join('')}</ul>
+      <div class="small muted" style="margin-top:6px">Most likely top 3</div>
+      <ul class="roots">${top3.map(([pid, x]) => `<li>${plink(pid)}<span class="num">${p(x.top3)}</span></li>`).join('')}</ul>
+    </div>
+  </section>`;
 }
 
 function seasonHtml(st) {
@@ -487,7 +548,8 @@ function seasonHtml(st) {
   const hasMiss = st.rows.some(r => r.avgMiss != null);
   const { key, dir } = S.seasonSort;
   const val = r => key === 'rank' ? r.rank : key === 'name' ? display(r.pid).toLowerCase() : key === 'total' ? r.total
-    : key === 'before' ? r.before : key === 'wins' ? r.wins : key === 'miss' ? (r.avgMiss ?? Infinity) : (r.byWeek[key.slice(1)]?.correct ?? -1);
+    : key === 'before' ? r.before : key === 'wins' ? r.wins
+    : key === 'p1' || key === 'p2' || key === 'p3' ? (st.odds?.players?.[r.pid]?.[key] ?? -1) : key === 'miss' ? (r.avgMiss ?? Infinity) : (r.byWeek[key.slice(1)]?.correct ?? -1);
   const rows = [...st.rows].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || a.rank - b.rank; });
   const th = (k, label, cls = 'num', title = '') => `<th class="sort ${cls} ${key === k ? 'on' : ''}" data-sort="${k}"${title ? ` title="${esc(title)}"` : ''}>${label}${key === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   const B = st.before;
@@ -500,14 +562,18 @@ function seasonHtml(st) {
   if (!B && !hasMiss) notes.push("Monday-total guesses aren't in the pasted grid (they show as XX), so tied weeks are split and the season tiebreaker (average Monday miss) can't be worked out yet.");
   const pw = st.pastWins || [];
   if (B) notes.push(`Avg miss (the season tiebreaker) is the pool's number for weeks 1–${B - 1}. ${pw.length ? `Weeks won: weeks ${pw[0]}–${pw.at(-1)} from the pool's results pages, later weeks from the grids saved here.` : `Weekly wins count from week ${B} on.`}`);
+  const od = st.odds?.players;
+  const op = (pid, k) => { const x = od?.[pid]?.[k]; return x == null ? '' : x === 0 ? '<span class="muted">–</span>' : x < 0.005 ? '<1%' : pct(x); };
   return `<section class="season">
+    ${seasonOddsCard(st)}
     ${notes.filter(Boolean).map(n => `<p class="muted small">${esc(n)}</p>`).join('')}
     <div class="tablewrap"><table>
-      <thead><tr>${th('rank', '#')}${th('name', 'Player', 'pname')}${th('total', 'Right')}${hasMiss ? th('miss', 'Avg miss', 'num', 'Average distance from the Monday-night total (season tiebreaker)') : ''}${th('wins', 'Weeks won')}
+      <thead><tr>${th('rank', '#')}${th('name', 'Player', 'pname')}${th('total', 'Right')}${od ? th('p1', '1st', 'num', 'Chance to win the season prize') + th('p2', '2nd') + th('p3', '3rd') : ''}${hasMiss ? th('miss', 'Avg miss', 'num', 'Average distance from the Monday-night total (season tiebreaker)') : ''}${th('wins', 'Weeks won')}
         ${B ? th('before', `Wk 1–${B - 1}`, 'num', "From the pool's standings") : ''}${st.weeks.map(w => th(`w${w}`, `W${w}`)).join('')}</tr></thead>
       <tbody>${rows.map(r => `<tr class="${r.pid === me ? 'me' : ''}">
         <td class="num">${r.rank}</td><th class="pname">${plink(r.pid)}</th>
         <td class="num"><b>${r.total}</b></td>
+        ${od ? `<td class="num">${op(r.pid, 'p1')}</td><td class="num">${op(r.pid, 'p2')}</td><td class="num">${op(r.pid, 'p3')}</td>` : ''}
         ${hasMiss ? `<td class="num">${r.avgMiss != null ? r.avgMiss.toFixed(2) : ''}</td>` : ''}
         <td class="num">${r.wins ? fmtWins(r.wins) : ''}</td>
         ${B ? `<td class="num muted">${r.before ?? ''}</td>` : ''}
