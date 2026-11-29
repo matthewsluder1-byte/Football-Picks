@@ -51,11 +51,16 @@ test('all final: the leader wins 100%', () => {
   const o = weekOdds(wk, fin, { now: Date.parse('2026-11-18T00:00:00Z'), sims: 500 });
   eq([o.players.a.win, o.players.b.win], [1, 0]);
 });
-test('locked NO PICK everywhere: 0%', () => {
-  const wk = { games, picks: { a: { g0: 'HHH', g1: 'HHH' }, z: { g0: 'NONE', g1: 'NONE' } } };
+test('locked NO PICK everywhere (pasted after the lock): 0%', () => {
+  const wk = { games, log: [{ at: '2026-11-15T18:01:00Z' }], picks: { a: { g0: 'HHH', g1: 'HHH' }, z: { g0: 'NONE', g1: 'NONE' } } };
   const m = new Map(pre); m.set('g0', ev({ id: 'g0', state: 'post', completed: true, away: team('AAA', 3), home: team('HHH', 10) }));
   const o = weekOdds(wk, m, { now: Date.parse('2026-11-15T18:05:00Z'), sims: 1000 });   // just after the noon Central lock
   eq(o.players.z.win, 0);
+});
+test('NO PICK from a paste before the lock is still unknown after the lock', () => {
+  const wk = { games, log: [{ at: '2026-11-14T03:00:00Z' }], picks: { a: { g0: 'HHH', g1: 'HHH' }, z: { g0: 'NONE', g1: 'NONE' } } };
+  const o = weekOdds(wk, pre, { now: Date.parse('2026-11-15T18:05:00Z'), sims: 2000 });
+  ok(o.players.z.win > 0.1, `z still has a chance: ${o.players.z.win}`);
 });
 test('root-for: the game where you differ decides it', () => {
   const wk = { games, picks: { me: { g0: 'HHH', g1: 'HHH' }, b: { g0: 'AAA', g1: 'HHH' } } };

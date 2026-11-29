@@ -167,7 +167,12 @@ test('Saturday: Matt 1 correct, max 14; Giants pickers 0, max 13', () => {
   eq([byPid(s, 'Baca, Ryan').correct, byPid(s, 'Baca, Ryan').max], [0, 13]);
 });
 test('before lock, NO PICK can still be right (Branom, Amanda max 14)', () => eq(byPid(scorePlayers(base, evs, sat), 'Branom, Amanda').max, 14));
-test('after lock, NO PICK is wrong (Branom, Amanda max 2)', () => eq(byPid(scorePlayers(base, evs, tue), 'Branom, Amanda').max, 2));
+test('after lock, NO PICK in a paste from after the lock is wrong (Branom, Amanda max 2)', () => {
+  const repasted = { ...base, log: [...base.log, { at: '2026-11-15T19:00:00Z', players: 52, revealed: 0 }] };
+  eq(byPid(scorePlayers(repasted, evs, tue), 'Branom, Amanda').max, 2);
+});
+test('after lock, NO PICK from a Thursday paste may have been filled in: still possible (max 14)', () =>
+  eq(byPid(scorePlayers(base, evs, tue), 'Branom, Amanda').max, 14));
 test('NFL tie counts for nobody', () => {
   const tied = new Map(evs); const e = { ...evs.get(wsh), home: { ...evs.get(wsh).home, score: 24 } }; tied.set(wsh, e);
   eq(gameResult(e), 'TIE'); eq(byPid(scorePlayers(base, tied, sat), 'Sluder, Matt').correct, 0);

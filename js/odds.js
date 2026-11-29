@@ -7,7 +7,7 @@
 // Pool model: Monte Carlo over the games that are not final. Picks not known yet (HIDDEN, or
 // NO PICK before the lock) are drawn from how the rest of the pool picked that game, nudged
 // toward the favorite. Ties for first split the win; Monday-total guesses break ties when saved.
-import { gameResult, lockTime } from './scoring.js';
+import { gameResult, lockTime, lastPasted } from './scoring.js';
 import { HIDDEN, NONE } from './parser.js';
 import { isTeam } from './merge.js';
 
@@ -78,6 +78,7 @@ export function weekOdds(weekData, eventsById, { now = Date.now(), sims = 10000,
   const pids = Object.keys(weekData.picks);
   const P = pids.length, G = games.length;
   const lines = weekData.lines || {};
+  const pastedAt = lastPasted(weekData);
 
   const gm = games.map(g => {
     const ev = eventsById.get(g.id);
@@ -90,7 +91,8 @@ export function weekOdds(weekData, eventsById, { now = Date.now(), sims = 10000,
     for (const pid of pids) { const v = weekData.picks[pid][g.id]; if (isTeam(v)) { tot++; if (v === g.home) home++; } }
     const prior = clamp(0.5 + 1.4 * (pre - 0.5), 0.05, 0.95);
     const pickHome = (home + 2 * prior) / (tot + 2);
-    return { g, res, pHome, pickHome, locked: now >= lockTime(g), final: !!res };
+    // Locked for NO PICK purposes only if the grid was pasted after the lock (see scoring.js).
+    return { g, res, pHome, pickHome, locked: now >= lockTime(g) && pastedAt >= lockTime(g), final: !!res };
   });
 
   // Per player: fixed correct count + per-game cell kinds for the undecided part.
@@ -146,7 +148,7 @@ export function weekOdds(weekData, eventsById, { now = Date.now(), sims = 10000,
       score[i] = c; exp[i] += c;
       if (c > best) best = c;
     }
-    if (onSim) onSim(score, pids);   // each sim's final correct counts (season odds build on these)
+    if (onSim) onSim(score, pids, homeWon, open, gm);   // each sim's correct counts and results (season odds build on these)
     let tied = [];
     for (let i = 0; i < P; i++) if (score[i] === best) tied.push(i);
     if (tied.length > 1 && hasTb) {
