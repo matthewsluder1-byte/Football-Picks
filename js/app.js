@@ -23,7 +23,7 @@ const S = {
   hist: null, histKey: '', histCache: new Map(), histRun: 0,   // win-% over time
   pastWeeks: new Map(),                                       // week -> { data, board } for Season
   seasonSort: { key: 'rank', dir: 1 }, seasonRun: 0,
-  cardPid: null, mine: null, extraNames: {}, gameCounts: {}, seasonOddsCache: null,                                 // my picks for this week (Phase 4)
+  cardPid: null, mine: null, extraNames: {}, gameCounts: {}, seasonOddsCache: null, sweatRun: 0,                                 // my picks for this week (Phase 4)
 };
 const plink = pid => `<button class="plink" data-pid="${esc(pid)}">${esc(display(pid))}</button>`;
 const now = () => (S.replay?.at ?? Date.now());
@@ -139,7 +139,8 @@ async function refresh() {
     S.feedError = null;
     const live = S.board.events.some(e => e.state === 'in');
     document.body.classList.toggle('is-live', live);
-    setStatus(`${live ? 'Live · ' : ''}${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
+    const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('#status').innerHTML = live ? `Live<span class="t"> · ${esc(t)}</span>` : esc(t);   // phones show just "Live"
   } catch (e) {
     S.feedError = e.message;
     setStatus(`Score feed error: ${e.message}`);
@@ -163,6 +164,7 @@ function render() {
   else if (S.tab === 'live') v.innerHTML = renderLive();
   else if (S.tab === 'picks') v.innerHTML = renderPicks();
   else if (S.tab === 'season') renderSeason(v);
+  else if (S.tab === 'sweat') renderSweat(v);
   else renderImport(v);
   if (S.tab === 'live') loadHistory();
   if (S.cardPid && $('#card').open) renderCard();
@@ -465,6 +467,115 @@ function renderCard() {
   attachChartHover(d);
 }
 
+// ---------- Sweat: path to victory this week + what to cheer for this season ----------
+const teamLogo = (gid, abbr) => { const e = eventsById().get(gid); const t = e && [e.away, e.home].find(x => x.abbr === abbr); return t?.logo ? `<img src="${esc(t.logo)}" alt="">` : ''; };
+const pctS = x => (x == null ? '–' : x > 0 && x < 0.005 ? '<1%' : x > 0.995 && x < 1 ? '>99%' : pct(x));
+
+function renderSweat(v) {
+  v.innerHTML = `${sweatWeekHtml()}<div id="sweatSeason">${sweatSeasonHtml(S.seasonData)}</div>`;
+  const run = ++S.sweatRun;
+  (async () => {
+    const st = await loadSeason();
+    st.odds = await seasonPrizeOdds(st);
+    if (run !== S.sweatRun) return;
+    S.seasonData = st;
+    const box = $('#sweatSeason');
+    if (box && S.tab === 'sweat') box.innerHTML = sweatSeasonHtml(st);
+  })().catch(e => { const box = $('#sweatSeason'); if (box) box.innerHTML = `<p class="err">Season guide failed: ${esc(e.message)}</p>`; });
+}
+
+/** One "root for" row: team logo, TEAM over OTHER, your pick, chance before -> after. */
+function sweatRow(gid, team, other, from, to, extra = '') {
+  return `<li><span class="teamchip">${teamLogo(gid, team)}${esc(team)}</span><span class="muted small">over ${esc(other)}</span>${extra}
+    <span class="num"><span class="from">${pctS(from)}</span> → <span class="to">${pctS(to)}</span></span></li>`;
+}
+
+function sweatWeekHtml() {
+  if (!S.weekData) return `<p class="note">No picks saved for week ${S.week} yet. Import the grid to see your path to victory.</p>`;
+  const me = meId();
+  const o = odds();
+  const ev = eventsById();
+  const scored = scorePlayers(S.weekData, ev, now());
+  const mine = scored.find(s => s.pid === me);
+  if (!o || !mine) return `<p class="note">You (${esc(S.config.me)}) aren't in week ${S.week}'s picks.</p>`;
+  const best = Math.max(0, ...scored.map(s => s.correct));
+  const leaders = scored.filter(s => s.correct === best);
+  const win = o.players[me].win;
+  const sum = weekSummary(S.weekData, ev, now());
+  const hidden = Object.values(S.weekData.picks).reduce((n, p) => n + Object.values(p).filter(x => x === HIDDEN).length, 0);
+  const alive = scored.filter(s => s.max >= best).length;
+  const head = (eyebrow, big, label, cls = '') => `<div class="eyebrow">${eyebrow}</div><div class="big ${cls}"><b>${big}</b> <span>${label}</span></div>`;
+
+  if (sum.final) {
+    const names = sum.winners.map(p => plink(p)).join(', ');
+    return `<section class="odds sweat"><div>${head(`Week ${S.week} · final`, sum.winners.includes(me) ? 'You won' : 'Over', sum.winners.includes(me) ? `week ${S.week}!` : `won by ${names}`, sum.winners.includes(me) ? '' : 'out')}
+      <div class="statrow"><span class="chip">${mine.correct} right</span><span class="chip">winner had ${best}</span></div></div><div></div></section>`;
+  }
+  const outReason = mine.max < best
+    ? `Your max is ${mine.max}; ${leaders.length === 1 ? `${display(leaders[0].pid)} already has` : `${leaders.length} players already have`} ${best}.`
+    : win === 0 ? `You can still tie the leaders on paper, but none of 10,000 simulated finishes has you winning.` : '';
+  if (outReason) {
+    return `<section class="odds sweat out-card"><div>${head(`Week ${S.week}`, 'Out', 'of it this week', 'out')}
+        <p class="outmsg">${esc(outReason)}</p>
+        <div class="statrow"><span class="chip">${mine.correct} right</span><span class="chip">max ${mine.max}</span><span class="chip">${alive} still alive</span></div>
+        <p class="note2">The season is what's left to play for. Here's what to cheer for ↓</p></div>
+      <div><div class="eyebrow">Still in it this week</div><ul class="rank-list">${Object.entries(o.players).sort((a, b) => b[1].win - a[1].win).slice(0, 5).map(([pid, x]) => `<li>${plink(pid)}<span class="num">${pct(x.win)}</span></li>`).join('')}</ul></div>
+    </section>`;
+  }
+  const games = new Map(S.weekData.games.map(g => [g.id, g]));
+  const myPicks = S.weekData.picks[me] || {};
+  const pickChip = gid => { const v = myPicks[gid]; return isTeam(v) ? `<span class="chip me">you: ${esc(v)}</span>` : v === HIDDEN ? '<span class="chip">you: hidden</span>' : '<span class="chip bad">you: no pick</span>'; };
+  const sw = o.swing.filter(s => s.ifTeam != null && s.ifOther != null && s.ifTeam - s.ifOther >= 0.005);
+  const must = sw.filter(s => s.ifOther < 0.005 && s.ifTeam > 0);
+  const key = sw.filter(s => !must.includes(s)).slice(0, 6);
+  // Most likely winning path: how often each result happens in the finishes where you win.
+  const path = sw.slice(0, 6).map(s => {
+    const pHome = o.games[s.gameId]?.pHome ?? 0.5;
+    const pTeam = s.team === games.get(s.gameId)?.home ? pHome : 1 - pHome;
+    return { ...s, given: win > 0 ? Math.min(1, (s.ifTeam * pTeam) / win) : 0 };
+  });
+  return `<section class="odds sweat">
+    <div>${head(`Week ${S.week} · path to victory`, winLabel(win, mine.max, best), 'chance to win the week')}
+      <div class="meter"><i style="width:${(100 * win).toFixed(1)}%"></i></div>
+      <div class="statrow"><span class="chip">${mine.correct} right</span><span class="chip">max ${mine.max}</span><span class="chip">leader has ${best}</span><span class="chip">${alive} still alive</span></div>
+      ${must.length ? `<h3>Must win</h3><ul class="roots">${must.map(s => sweatRow(s.gameId, s.team, s.other, s.ifOther, s.ifTeam, pickChip(s.gameId))).join('')}</ul>` : ''}
+      ${key.length ? `<h3>Key games</h3><ul class="roots">${key.map(s => sweatRow(s.gameId, s.team, s.other, s.ifOther, s.ifTeam, pickChip(s.gameId))).join('')}</ul>` : ''}
+      ${!must.length && !key.length ? '<p class="note2">No single game moves your chances much right now.</p>' : ''}
+      ${hidden ? `<p class="note2">${hidden} picks are still hidden, so these are guesses about how others picked. Re-paste after the noon Central lock for the real path.</p>` : ''}
+    </div>
+    <div><div class="eyebrow">Your most likely winning path</div>
+      ${path.length ? `<ul class="rank-list">${path.map(s => `<li><span class="teamchip">${teamLogo(s.gameId, s.team)}${esc(s.team)} <span class="muted small">beat ${esc(s.other)}</span></span><span class="num">${pctS(s.given)}</span><span class="bar"><i style="width:${(100 * s.given).toFixed(0)}%"></i></span></li>`).join('')}</ul>
+        <p class="note2">How often each result happens in the simulated finishes where you win the week.</p>` : '<p class="note2">Nothing stands out yet.</p>'}
+      <h3>Who you're chasing</h3>
+      <ul class="rank-list">${Object.entries(o.players).filter(([pid]) => pid !== me).sort((a, b) => b[1].win - a[1].win).slice(0, 4).map(([pid, x]) => { const sc = scored.find(s => s.pid === pid); return `<li>${plink(pid)}<span class="num">${pct(x.win)} <span class="muted small">${sc.correct}/${sc.max}</span></span></li>`; }).join('')}</ul>
+    </div>
+  </section>`;
+}
+
+function sweatSeasonHtml(st) {
+  const o = st?.odds;
+  if (!o || o.error) return `<section class="odds sweat"><div class="muted">${o?.error ? esc(o.error) : 'Working out your season rooting guide…'}</div></section>`;
+  const me = meId();
+  const mine = o.players[me];
+  if (!mine) return '';
+  const row = st.rows.find(r => r.pid === me);
+  const sw = (o.swing || []).filter(s => s.ifTeam != null && s.ifOther != null && Math.abs(s.ifTeam - s.ifOther) >= 0.003).slice(0, 8);
+  const rivals = st.rows.filter(r => r.pid !== me && Math.abs(r.total - (row?.total ?? 0)) <= 3).sort((a, b) => b.total - a.total).slice(0, 6);
+  return `<section class="odds sweat">
+    <div><div class="eyebrow">Season prize · cheer for</div>
+      <div class="big"><b>${pctS(mine.top3)}</b> <span>chance to finish top 3</span></div>
+      <div class="statrow"><span class="chip">1st ${pctS(mine.p1)}</span><span class="chip">2nd ${pctS(mine.p2)}</span><span class="chip">3rd ${pctS(mine.p3)}</span>${row ? `<span class="chip me">rank ${row.rank} · ${row.total} right</span>` : ''}</div>
+      ${sw.length ? `<h3>This week's games, for your season</h3><ul class="roots">${sw.map(s => sweatRow(s.gameId, s.team, s.other, s.ifOther, s.ifTeam)).join('')}</ul>
+        <p class="note2">Your chance to finish top 3 if each game goes the wrong way → the right way. These help because of how the players around you picked.</p>`
+        : `<p class="note2">No games left this week that move your season odds. Next week's guide shows up once its grid is imported.</p>`}
+    </div>
+    <div><div class="eyebrow">Your season rivals</div>
+      <ul class="rank-list">${rivals.map(r => `<li>${plink(r.pid)}<span class="num">${r.total} <span class="muted small">${r.total > (row?.total ?? 0) ? `+${r.total - row.total}` : r.total < (row?.total ?? 0) ? `−${row.total - r.total}` : 'tied'}</span></span></li>`).join('')}</ul>
+      <p class="note2">Players within 3 picks of you. When you're out of a week, you want them to have a bad one too.</p>
+    </div>
+  </section>`;
+}
+
 // ---------- Season ----------
 const fmtWins = w => (Number.isInteger(w) ? String(w) : w.toFixed(1));
 
@@ -558,7 +669,7 @@ async function seasonPrizeOdds(st) {
   for (const r of st.snap?.rows || []) enter[pidForKey(r.key, r.name)] = r.weeksEntered / Math.max(1, st.snap.week);
   const cal = calibrate(st.inputs.filter(x => x.data).map(x => ({ data: x.data, events: x.events })));
   await new Promise(r => setTimeout(r, 30));          // let the table paint first
-  const odds = seasonOdds({ rows: st.rows, current: live ? { week: W, data: cur.data, events: cur.events } : null, futureWeeks, enter, cal, now: now() });
+  const odds = seasonOdds({ rows: st.rows, current: live ? { week: W, data: cur.data, events: cur.events } : null, futureWeeks, enter, cal, now: now(), focus: meId() });
   odds.cal = cal;
   S.seasonOddsCache = { key, odds };
   return odds;

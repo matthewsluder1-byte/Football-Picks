@@ -55,9 +55,11 @@ export function calibrate(weeks) {
  * @param futureWeeks number of games in each week still to come, e.g. [16, 14, 16, 16, 16, 16]
  * @param enter    { pid: chance they enter a given week } (default 1)
  * @param cal      calibrate() output
- * @returns { players: { pid: { p1, p2, p3, top3, expTotal } }, sims, weeksLeft }
+ * @param focus    a player id: also work out how each of this week's open games moves their top-3 and 1st chances
+ * @returns { players: { pid: { p1, p2, p3, top3, expTotal } }, sims, weeksLeft,
+ *            swing: [{ gameId, team, other, ifTeam, ifOther, p1Team, p1Other }] }   // for focus, biggest effect first
  */
-export function seasonOdds({ rows, current = null, futureWeeks = [], enter = {}, cal = calibrate([]), sims = 5000, seed = 11, now = Date.now() }) {
+export function seasonOdds({ rows, current = null, futureWeeks = [], enter = {}, cal = calibrate([]), sims = 5000, seed = 11, now = Date.now(), focus = null }) {
   const P = rows.length;
   const idx = new Map(rows.map((r, i) => [r.pid, i]));
   const base = new Float64Array(P), missSum0 = new Float64Array(P), missN0 = new Float64Array(P), meanMiss = new Float64Array(P);
@@ -74,11 +76,17 @@ export function seasonOdds({ rows, current = null, futureWeeks = [], enter = {},
   // This week: final correct counts per sim from the live weekly simulation.
   const cur = new Float32Array(sims * P);
   const inCur = new Uint8Array(P);
+  const fi = focus != null ? idx.get(focus) : undefined;
+  let openIdx = [], gmRef = null, outc = null;   // this week's open games and each sim's results (for focus)
   if (current) {
     let s = 0, map = null;
-    weekOdds(current.data, current.events, { now, sims, seed, onSim: (score, pids) => {
+    weekOdds(current.data, current.events, { now, sims, seed, onSim: (score, pids, homeWon, open, gm) => {
       map ||= pids.map(p => idx.get(p));
       for (let j = 0; j < pids.length; j++) { const i = map[j]; if (i !== undefined) cur[s * P + i] = score[j]; }
+      if (fi !== undefined) {
+        if (!outc) { openIdx = [...open]; gmRef = gm; outc = new Uint8Array(sims * openIdx.length); }
+        for (let n = 0; n < openIdx.length; n++) outc[s * openIdx.length + n] = homeWon[openIdx[n]];
+      }
       s++;
     } });
     for (const pid of Object.keys(current.data.picks)) { const i = idx.get(pid); if (i !== undefined) inCur[i] = 1; }
@@ -88,6 +96,8 @@ export function seasonOdds({ rows, current = null, futureWeeks = [], enter = {},
   const expMiss = m => -m * Math.log(1 - r());
   const tot = new Float64Array(P), ms = new Float64Array(P), mn = new Float64Array(P);
   const c1 = new Float64Array(P), c2 = new Float64Array(P), c3 = new Float64Array(P), exp = new Float64Array(P);
+  const nOpen = openIdx.length;
+  const cnt = new Float64Array(nOpen * 2), t3 = new Float64Array(nOpen * 2), w1 = new Float64Array(nOpen * 2);
   const G = Math.max(0, ...futureWeeks);
   const poolRight = new Uint8Array(G);
   const avg = i => (mn[i] ? ms[i] / mn[i] : Infinity);
@@ -116,9 +126,24 @@ export function seasonOdds({ rows, current = null, futureWeeks = [], enter = {},
     if (a >= 0) c1[a]++;
     if (b >= 0) c2[b]++;
     if (c >= 0) c3[c]++;
+    if (outc) {
+      const top = fi === a || fi === b || fi === c ? 1 : 0, first = fi === a ? 1 : 0;
+      for (let n = 0; n < nOpen; n++) { const k = n * 2 + outc[s * nOpen + n]; cnt[k]++; t3[k] += top; w1[k] += first; }
+    }
   }
+  // For focus: each open game this week, the side that helps their season more (index 1 = home won).
+  const swing = [];
+  for (let n = 0; n < nOpen; n++) {
+    const g = gmRef[openIdx[n]].g;
+    const at = o => (cnt[n * 2 + o] ? t3[n * 2 + o] / cnt[n * 2 + o] : null), a1 = o => (cnt[n * 2 + o] ? w1[n * 2 + o] / cnt[n * 2 + o] : null);
+    const homeBetter = (at(1) ?? 0) >= (at(0) ?? 0);
+    const [tw, ol] = homeBetter ? [1, 0] : [0, 1];
+    swing.push({ gameId: g.id, team: homeBetter ? g.home : g.away, other: homeBetter ? g.away : g.home,
+      ifTeam: at(tw), ifOther: at(ol), p1Team: a1(tw), p1Other: a1(ol) });
+  }
+  swing.sort((x, y) => Math.abs((y.ifTeam ?? 0) - (y.ifOther ?? 0)) - Math.abs((x.ifTeam ?? 0) - (x.ifOther ?? 0)));
   const players = Object.fromEntries(rows.map((row, i) => [row.pid, {
     p1: c1[i] / sims, p2: c2[i] / sims, p3: c3[i] / sims, top3: (c1[i] + c2[i] + c3[i]) / sims, expTotal: exp[i] / sims,
   }]));
-  return { players, sims, weeksLeft: futureWeeks.length + (current ? 1 : 0) };
+  return { players, sims, weeksLeft: futureWeeks.length + (current ? 1 : 0), swing };
 }

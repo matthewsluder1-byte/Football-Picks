@@ -145,3 +145,13 @@ test('calibrate: majority right rate and agreement come from saved weeks', () =>
   eq(cal.games, 2);
   ok(cal.q > 0.66 && cal.f.a > cal.f.c, `q ${cal.q}, f.a ${cal.f.a}, f.c ${cal.f.c}`);
 });
+test('season cheer-for: the game you and a rival picked differently decides your top 3', () => {
+  // a and b are tied at 100; c and d have 101. One open game: a took the home team, b the away team.
+  // Whoever wins it reaches 101 and beats c and d on the Monday tiebreaker; the other misses the top 3.
+  const wk = { games: [{ id: 'g0', order: 0, kickoff: '2026-11-15T18:00:00Z', away: 'AAA', home: 'HHH' }], picks: { a: { g0: 'HHH' }, b: { g0: 'AAA' } } };
+  const pre = evs({ ...fin('g0', 0, 0), state: 'pre', completed: false });
+  const rows = [srow('a', 100, 5), srow('b', 100, 5), srow('c', 101, 15), srow('d', 101, 15)];
+  const o = seasonOdds({ rows, current: { week: 12, data: wk, events: pre }, futureWeeks: [], sims: 2000, now: Date.parse('2026-11-14T12:00:00Z'), focus: 'a' });
+  const s = o.swing[0];
+  eq([s.gameId, s.team, s.other, s.ifTeam, s.ifOther], ['g0', 'HHH', 'AAA', 1, 0]);
+});

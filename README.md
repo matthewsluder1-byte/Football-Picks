@@ -51,7 +51,9 @@ Pick values: team code (`WSH`), `HIDDEN` (not revealed yet), `NONE` (no pick).
 - **Pick locks:** Thursday and Saturday games lock at kickoff. Every Sunday and Monday game locks at
   **noon Central on Sunday**, or at kickoff if that is earlier (London games). Confirmed on the pool site's
   menu: "Picks Deadline: Sunday 12:00 PM - Central Standard Time".
-- **"NO PICK" before a game locks** means the player hasn't picked yet. It counts as possibly right until the lock.
+- **"NO PICK" before a game locks** means the player hasn't picked yet. It counts as possibly right until the lock,
+  and after the lock it only counts as wrong if the grid was pasted after that lock (a NO PICK seen in an
+  earlier paste may have been filled in before the deadline).
 - **Weekly tiebreaker:** closest to the combined score of the Monday night game, either direction. If it is
   still tied, the winners split. With two Monday games the second-listed one counts; with one, that
   one; with none, the last game in the grid.
@@ -148,6 +150,14 @@ tests/          browser test page + real fixtures
   with the pool (measured from their saved picks, leaning on the pool-wide rate until about 4 weeks of
   picks are saved). Skipped weeks score 0 at each player's own skip rate (from Weeks Entered). Ties on
   total go to the lower average Monday miss. Code: `js/seasonodds.js`.
+- **Sweat tab:** this week on top, the season below.
+  - *Path to victory* while you can still win the week: your chance, must-win games, key games (your
+    chance if each goes the wrong way → the right way), your most likely winning path (how often each
+    result happens in the simulated finishes where you win), and who you're chasing.
+  - *Out this week* note once you can't win it (your max is below the leader's total, or no simulated
+    finish has you winning), with who's still alive.
+  - *Season cheer-for*: this week's games ranked by how much each result moves your chance to finish
+    top 3 (from the season simulation), and your season rivals (players within 3 picks of you).
 - **Player card:** tap any name. Right so far, max possible, chance to win the week, projected total,
   whether they're out, the games they need (their chance if that game goes wrong → right, with
   "must win" when losing it ends their week), their line on the chart next to yours, and their season line.
